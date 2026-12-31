@@ -184,3 +184,55 @@ func TestChunkedDataWriterWriteErrorStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestChunkedDataWriterLaterChunkNotices(t *testing.T) {
+	ctx := context.Background()
+	notice := data.Notice{Severity: data.NoticeSeverityWarning, Text: "row limit reached"}
+
+	t.Run("json", func(t *testing.T) {
+		var chunks []*pluginv2.QueryChunkedDataResponse
+		w := NewChunkedDataWriter(DataFrameFormat_JSON, func(chunk *pluginv2.QueryChunkedDataResponse) error {
+			chunks = append(chunks, chunk)
+			return nil
+		})
+
+		f1 := data.NewFrame("table", data.NewField("v", nil, []int64{1})).
+			SetMeta(&data.FrameMeta{ExecutedQueryString: "SELECT 1"})
+		f2 := data.NewFrame("table", data.NewField("v", nil, []int64{2})).
+			SetMeta(&data.FrameMeta{ExecutedQueryString: "SELECT 1"})
+		f3 := data.NewFrame("ignored", data.NewField("v", nil, []int64{3})).
+			SetMeta(&data.FrameMeta{ExecutedQueryString: "IGNORED", Notices: []data.Notice{notice}})
+
+		require.NoError(t, w.WriteFrame(ctx, "A", "1", f1))
+		require.NoError(t, w.WriteFrame(ctx, "A", "1", f2))
+		require.NoError(t, w.WriteFrame(ctx, "A", "1", f3))
+		require.Len(t, chunks, 3)
+
+		// Second chunk has no notices, so it carries data only.
+		require.JSONEq(t, `{"data":{"values":[[2]]}}`, string(chunks[1].Frame))
+		// Third chunk carries only schema.meta.notices and data.
+		require.JSONEq(t, `{"schema":{"meta":{"notices":[{"severity":"warning","text":"row limit reached"}]}},"data":{"values":[[3]]}}`, string(chunks[2].Frame))
+	})
+
+	t.Run("arrow", func(t *testing.T) {
+		var chunks []*pluginv2.QueryChunkedDataResponse
+		w := NewChunkedDataWriter(DataFrameFormat_ARROW, func(chunk *pluginv2.QueryChunkedDataResponse) error {
+			chunks = append(chunks, chunk)
+			return nil
+		})
+
+		f1 := data.NewFrame("table", data.NewField("v", nil, []int64{1})).
+			SetMeta(&data.FrameMeta{ExecutedQueryString: "SELECT 1"})
+		f2 := data.NewFrame("table", data.NewField("v", nil, []int64{2})).
+			SetMeta(&data.FrameMeta{Notices: []data.Notice{notice}})
+
+		require.NoError(t, w.WriteFrame(ctx, "A", "1", f1))
+		require.NoError(t, w.WriteFrame(ctx, "A", "1", f2))
+		require.Len(t, chunks, 2)
+
+		decoded, err := data.UnmarshalArrowFrame(chunks[1].Frame)
+		require.NoError(t, err)
+		require.NotNil(t, decoded.Meta)
+		require.Equal(t, []data.Notice{notice}, decoded.Meta.Notices)
+	})
+}

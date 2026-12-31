@@ -40,6 +40,12 @@ const (
 	IncludeDataOnly
 	// IncludeSchemaOnly only serializes schema part of a frame.
 	IncludeSchemaOnly
+	// IncludeDataAndNotices serializes the data part of a frame and, when
+	// frame.Meta.Notices is non-empty, includes a minimal schema containing
+	// only meta.notices. Use it only for later chunks of a chunked frame.
+	// Other readers, such as Grafana Live, read a schema key as a new schema.
+	// FrameJSONCache does not keep the notices, so its Bytes gives only the data.
+	IncludeDataAndNotices
 )
 
 // FrameJSONCache holds a byte representation of the schema separate from the data.
@@ -50,7 +56,9 @@ type FrameJSONCache struct {
 }
 
 // Bytes can return a subset of the cached frame json.  Note that requesting a section
-// that was not serialized on creation will return an empty value
+// that was not serialized on creation will return an empty value.
+// The cache does not keep the notices separately, so IncludeDataAndNotices gives the
+// same bytes as IncludeDataOnly.
 func (f *FrameJSONCache) Bytes(args FrameInclude) []byte {
 	if f.schema != nil && (args == IncludeAll || args == IncludeSchemaOnly) {
 		out := append([]byte(`{"`+jsonKeySchema+`":`), f.schema...)
@@ -63,7 +71,7 @@ func (f *FrameJSONCache) Bytes(args FrameInclude) []byte {
 	}
 
 	// only data
-	if f.data != nil && (args == IncludeAll || args == IncludeDataOnly) {
+	if f.data != nil && (args == IncludeAll || args == IncludeDataOnly || args == IncludeDataAndNotices) {
 		out := []byte(`{"` + jsonKeyData + `":`)
 		out = append(out, f.data...)
 		return append(out, []byte("}")...)
@@ -125,9 +133,10 @@ func FrameToJSON(frame *Frame, include FrameInclude) ([]byte, error) {
 		return iterFrameToJSON(frame, include)
 	}
 	includeSchema := include == IncludeAll || include == IncludeSchemaOnly
-	includeData := include == IncludeAll || include == IncludeDataOnly
+	includeData := include == IncludeAll || include == IncludeDataOnly || include == IncludeDataAndNotices
+	includeNotices := include == IncludeDataAndNotices && frame.Meta != nil && len(frame.Meta.Notices) > 0
 	return sdkjson.Marshal(func(enc *jsontext.Encoder) error {
-		return writeDataFrame(enc, frame, includeSchema, includeData)
+		return writeDataFrame(enc, frame, includeSchema, includeNotices, includeData)
 	})
 }
 
@@ -170,12 +179,27 @@ type schemaField struct {
 	TypeInfo fieldTypeInfo `json:"typeInfo,omitempty"`
 }
 
-// AppendJSONData reads a {"data":...} payload and appends its rows to frame.
+// AppendJSONData reads a {"data":...} payload (and optional notices-only
+// {"schema":{"meta":{"notices":[...]}}}) and appends its rows and notices to frame.
 func AppendJSONData(frame *Frame, data []byte) error {
 	if sdkjson.V2() {
 		return v2AppendJSONData(frame, data)
 	}
 	return iterAppendJSONData(frame, data)
+}
+
+func arrowRecordNotices(record arrow.Record) ([]Notice, error) { //nolint:staticcheck // SA1019: Using deprecated Record type for backwards compatibility
+	metaAsString, ok := getMDKey("meta", record.Schema().Metadata())
+	if !ok || metaAsString == "" {
+		return nil, nil
+	}
+	var meta struct {
+		Notices []Notice `json:"notices"`
+	}
+	if err := json.Unmarshal([]byte(metaAsString), &meta); err != nil {
+		return nil, err
+	}
+	return meta.Notices, nil
 }
 
 func getReplacementValue(key string, ft FieldType) any {

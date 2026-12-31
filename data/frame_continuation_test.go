@@ -401,3 +401,52 @@ func TestFrameContinuationRoundTrip(t *testing.T) {
 		require.Equal(t, frame.Meta, got.Meta)
 	})
 }
+
+func TestJoinContinuationAppendsNotices(t *testing.T) {
+	n1 := data.Notice{Severity: data.NoticeSeverityInfo, Text: "earlier notice"}
+	n2 := data.Notice{Severity: data.NoticeSeverityWarning, Text: "row limit reached"}
+
+	t.Run("appends notices without mutating shared earlier meta", func(t *testing.T) {
+		earlierNotices := make([]data.Notice, 1, 4) // extra capacity to catch in-place append aliasing
+		earlierNotices[0] = n1
+		earlierMeta := &data.FrameMeta{
+			ExecutedQueryString: "SELECT 1",
+			UniqueRowIDFields:   []int{0},
+			Notices:             earlierNotices,
+		}
+		earlier := data.NewFrame("frame",
+			data.NewField("id", nil, []int64{1}),
+		).SetMeta(earlierMeta)
+		next := data.NewFrame("ignored",
+			data.NewField("added", nil, []int64{10}),
+			data.NewField("id", nil, []int64{2}),
+		).SetMeta(&data.FrameMeta{
+			ExecutedQueryString: "IGNORED",
+			Continues:           &data.FrameContinuation{FrameID: "1", Fields: []int{-1, 0}},
+			Notices:             []data.Notice{n2},
+		})
+
+		require.NoError(t, data.JoinContinuation(earlier, next))
+		require.Equal(t, "frame", earlier.Name)
+		require.Equal(t, "SELECT 1", earlier.Meta.ExecutedQueryString)
+		require.Equal(t, []int{1}, earlier.Meta.UniqueRowIDFields)
+		require.Equal(t, []data.Notice{n1, n2}, earlier.Meta.Notices)
+		require.Equal(t, []data.Notice{n1}, earlierMeta.Notices, "shared earlierMeta.Notices must not be mutated")
+		require.Equal(t, []int{0}, earlierMeta.UniqueRowIDFields)
+	})
+
+	t.Run("initializes nil earlier meta when continuing frame has notices", func(t *testing.T) {
+		earlier := data.NewFrame("frame", data.NewField("a", nil, []int64{1}))
+		next := data.NewFrame("frame",
+			data.NewField("a", nil, []int64{2}),
+			data.NewField("b", nil, []int64{3}),
+		).SetMeta(&data.FrameMeta{
+			Continues: &data.FrameContinuation{FrameID: "1", Fields: []int{0, -1}},
+			Notices:   []data.Notice{n2},
+		})
+
+		require.NoError(t, data.JoinContinuation(earlier, next))
+		require.NotNil(t, earlier.Meta)
+		require.Equal(t, []data.Notice{n2}, earlier.Meta.Notices)
+	})
+}

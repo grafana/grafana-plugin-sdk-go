@@ -38,7 +38,7 @@ func (codec *dataFrameCodec) Encode(ptr unsafe.Pointer, stream *jsoniter.Stream)
 		sdkjson.IterWriteV2(stream, f.marshalJSONTo, jsonV2Options)
 		return
 	}
-	iterWriteDataFrame(f, stream, true, true)
+	iterWriteDataFrame(f, stream, true, false, true)
 }
 
 func (codec *dataFrameCodec) Decode(ptr unsafe.Pointer, iter *jsoniter.Iterator) {
@@ -102,9 +102,10 @@ func iterFrameToJSON(frame *Frame, include FrameInclude) ([]byte, error) {
 	defer cfg.ReturnStream(stream)
 
 	includeSchema := include == IncludeAll || include == IncludeSchemaOnly
-	includeData := include == IncludeAll || include == IncludeDataOnly
+	includeData := include == IncludeAll || include == IncludeDataOnly || include == IncludeDataAndNotices
+	includeNotices := include == IncludeDataAndNotices && frame.Meta != nil && len(frame.Meta.Notices) > 0
 
-	iterWriteDataFrame(frame, stream, includeSchema, includeData)
+	iterWriteDataFrame(frame, stream, includeSchema, includeNotices, includeData)
 	if stream.Error != nil {
 		return nil, stream.Error
 	}
@@ -113,26 +114,100 @@ func iterFrameToJSON(frame *Frame, include FrameInclude) ([]byte, error) {
 }
 
 func iterAppendJSONData(frame *Frame, data []byte) error {
+	var buffer *Frame
+	var notices []Notice
+	var seenSchema bool
 	iter := jsoniter.ParseBytes(jsoniter.ConfigDefault, data)
 	for l1Field := iter.ReadObject(); l1Field != ""; l1Field = iter.ReadObject() {
 		switch l1Field {
 		case jsonKeySchema:
-			return fmt.Errorf("the payload may not include the schema")
-
-		case jsonKeyData:
-			buffer := frame.EmptyCopy()
-			if err := iterReadFrameData(iter, buffer); err != nil {
+			if seenSchema {
+				return errors.New("append data: duplicate schema field")
+			}
+			seenSchema = true
+			var err error
+			notices, err = iterReadLaterChunkNotices(iter)
+			if err != nil {
 				return err
 			}
-			for i, field := range frame.Fields {
-				field.AppendAll(buffer.Fields[i])
+
+		case jsonKeyData:
+			if buffer != nil {
+				return errors.New("append data: duplicate data field")
+			}
+			buffer = frame.EmptyCopy()
+			if err := iterReadFrameData(iter, buffer); err != nil {
+				return err
 			}
 
 		default:
 			iter.ReportError("append data", "unexpected field: "+l1Field)
 		}
 	}
-	return iter.Error
+	if iter.Error != nil {
+		return iter.Error
+	}
+	if buffer != nil {
+		for i, field := range frame.Fields {
+			field.AppendAll(buffer.Fields[i])
+		}
+	}
+	if len(notices) > 0 {
+		frame.AppendNotices(notices...)
+	}
+	return nil
+}
+
+// iterReadLaterChunkNotices parses a notices-only schema object: {"meta":{"notices":[...]}}.
+// Any other schema or metadata fields are rejected.
+func iterReadLaterChunkNotices(iter *jsoniter.Iterator) ([]Notice, error) {
+	if iter.WhatIsNext() != jsoniter.ObjectValue {
+		return nil, fmt.Errorf("the payload may not include the schema")
+	}
+	var notices []Notice
+	var seenMeta bool
+	for schemaField := iter.ReadObject(); schemaField != ""; schemaField = iter.ReadObject() {
+		if schemaField != "meta" {
+			return nil, fmt.Errorf("the payload may not include the schema")
+		}
+		if seenMeta {
+			return nil, errors.New("append data: duplicate meta field")
+		}
+		seenMeta = true
+		if iter.WhatIsNext() != jsoniter.ObjectValue {
+			return nil, fmt.Errorf("the payload may not include the schema")
+		}
+		var seenNotices bool
+		for metaField := iter.ReadObject(); metaField != ""; metaField = iter.ReadObject() {
+			if metaField != "notices" {
+				return nil, fmt.Errorf("the payload may not include schema metadata other than notices")
+			}
+			if seenNotices {
+				return nil, errors.New("append data: duplicate notices field")
+			}
+			seenNotices = true
+			if iter.WhatIsNext() != jsoniter.ArrayValue {
+				return nil, fmt.Errorf("the payload may not include the schema")
+			}
+			iter.ReadVal(&notices)
+			if iter.Error != nil {
+				return nil, iter.Error
+			}
+		}
+		if iter.Error != nil {
+			return nil, iter.Error
+		}
+		if !seenNotices {
+			return nil, fmt.Errorf("the payload may not include the schema")
+		}
+	}
+	if iter.Error != nil {
+		return nil, iter.Error
+	}
+	if !seenMeta {
+		return nil, fmt.Errorf("the payload may not include the schema")
+	}
+	return notices, nil
 }
 
 func iterReadDataFrameJSON(frame *Frame, iter *jsoniter.Iterator) error {
@@ -676,21 +751,37 @@ func isSpecialEntity(v float64) (string, bool) {
 	}
 }
 
-func iterWriteDataFrame(frame *Frame, stream *jsoniter.Stream, includeSchema bool, includeData bool) {
+func iterWriteDataFrame(frame *Frame, stream *jsoniter.Stream, includeSchema bool, includeNotices bool, includeData bool) {
 	stream.WriteObjectStart()
+	wroteSchema := false
 	if includeSchema {
 		stream.WriteObjectField(jsonKeySchema)
 		iterWriteDataFrameSchema(frame, stream)
+		wroteSchema = true
+	} else if includeNotices {
+		stream.WriteObjectField(jsonKeySchema)
+		iterWriteDataFrameNoticesSchema(frame.Meta.Notices, stream)
+		wroteSchema = true
 	}
 
 	if includeData {
-		if includeSchema {
+		if wroteSchema {
 			stream.WriteMore()
 		}
 
 		stream.WriteObjectField(jsonKeyData)
 		iterWriteDataFrameData(frame, stream)
 	}
+	stream.WriteObjectEnd()
+}
+
+func iterWriteDataFrameNoticesSchema(notices []Notice, stream *jsoniter.Stream) {
+	stream.WriteObjectStart()
+	stream.WriteObjectField("meta")
+	stream.WriteObjectStart()
+	stream.WriteObjectField("notices")
+	stream.WriteVal(notices)
+	stream.WriteObjectEnd()
 	stream.WriteObjectEnd()
 }
 
@@ -911,12 +1002,23 @@ func iterArrowToJSON(record arrow.Record, include FrameInclude) ([]byte, error) 
 
 	started := false
 	stream.WriteObjectStart()
-	if include == IncludeAll || include == IncludeSchemaOnly {
+	switch include {
+	case IncludeAll, IncludeSchemaOnly:
 		stream.WriteObjectField("schema")
 		iterWriteArrowSchema(stream, record)
 		started = true
+	case IncludeDataAndNotices:
+		notices, err := arrowRecordNotices(record)
+		if err != nil {
+			return nil, err
+		}
+		if len(notices) > 0 {
+			stream.WriteObjectField("schema")
+			iterWriteDataFrameNoticesSchema(notices, stream)
+			started = true
+		}
 	}
-	if include == IncludeAll || include == IncludeDataOnly {
+	if include == IncludeAll || include == IncludeDataOnly || include == IncludeDataAndNotices {
 		if started {
 			stream.WriteMore()
 		}
@@ -1220,7 +1322,7 @@ func iterMarshalFrame(f *Frame) ([]byte, error) {
 	stream := cfg.BorrowStream(nil)
 	defer cfg.ReturnStream(stream)
 
-	iterWriteDataFrame(f, stream, true, true)
+	iterWriteDataFrame(f, stream, true, false, true)
 	if stream.Error != nil {
 		return nil, stream.Error
 	}

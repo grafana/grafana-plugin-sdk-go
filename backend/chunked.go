@@ -19,8 +19,11 @@ type ChunkedDataWriter interface {
 	// WriteFrame writes a data frame (f) for the given query refID.
 	// The frameID identifies one logical frame within the refID, and it must not be empty.
 	// The first call with a frameID sends the schema, the metadata and the rows.
-	// Later calls with the same frameID append their rows to that frame, so they must have
-	// the same fields. The receiver ignores the name and the metadata of later calls.
+	// Later calls with the same frameID append their rows and any f.Meta.Notices to that
+	// frame, so they must have the same fields. The receiver ignores the frame name and all
+	// other FrameMeta fields of later calls. Producers must not repeat notices already sent
+	// in earlier chunks of the same frame. A later call may carry zero rows with matching
+	// fields to deliver notices discovered after the last data row.
 	// Calls for different frameIDs can alternate.
 	// To add fields to a frame, write a new frameID with all the fields, and set
 	// f.Meta.Continues in its first call. The earlier frameID then takes no more calls.
@@ -117,8 +120,9 @@ func (c *chunkedDataWriter) WriteFrame(ctx context.Context, refID string, frameI
 		chunk.Frame, err = f.MarshalArrow()
 
 	case DataFrameFormat_JSON:
-		// Only send the schema the first time we see the frame identifier
-		include := data.IncludeDataOnly
+		// Only send the full schema the first time we see the frame identifier; later
+		// chunks carry data only, plus schema.meta.notices when notices are present.
+		include := data.IncludeDataAndNotices
 		if first {
 			include = data.IncludeAll
 		}
