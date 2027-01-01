@@ -335,6 +335,8 @@ type GoClientCustomRoute struct {
 	Method       string
 	HasParams    bool
 	HasBody      bool
+	// GoParams reports that the author declares the type of the parameters.
+	GoParams bool
 	// PathParams are the parameters in Path, in the order they appear.
 	PathParams []GoCustomRouteParamValues
 }

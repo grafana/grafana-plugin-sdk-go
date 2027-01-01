@@ -119,12 +119,15 @@ func TestGenerateRequiresPluginRoot(t *testing.T) {
 	}
 }
 
-const testAppTypes = "./testapp/pkg/apis/testappapp/v1alpha1"
+var testAppRequest = codegen.GoTypesRequest{
+	Package: "./testapp/pkg/apis/testappapp/v1alpha1", Kinds: []string{"WidgetNote"}, Generated: []string{"Widget"},
+	Payloads: []string{"SummarizeNotesRequestParams", "SummarizeNotesRequestBody", "SummarizeNotesResponse"},
+}
 
 var testDir, _ = os.Getwd()
 
 // testAppGoTypes reads the test app's Go types from the repository root, as mage kinds does.
-var testAppGoTypes = sync.OnceValues(func() (map[string]*codegen.GoType, error) {
+var testAppGoTypes = sync.OnceValues(func() (*codegen.GoTypes, error) {
 	dir, err := os.Getwd()
 	if err != nil {
 		return nil, err
@@ -132,7 +135,7 @@ var testAppGoTypes = sync.OnceValues(func() (map[string]*codegen.GoType, error) 
 	if err := os.Chdir(filepath.Join(testDir, "../../..")); err != nil {
 		return nil, err
 	}
-	types, err := gotypes.Loader(context.Background())(testAppTypes, []string{"WidgetNote"})
+	types, err := gotypes.Loader(context.Background())(testAppRequest)
 	return types, errors.Join(err, os.Chdir(dir))
 })
 
@@ -154,9 +157,8 @@ func testAppParser(t *testing.T, c *cuekind.Cue) *cuekind.Parser {
 	// Load them here: callers change the working directory and PATH.
 	types, err := testAppGoTypes()
 	require.NoError(t, err)
-	parser.GoTypes = func(pkg string, kinds []string) (map[string]*codegen.GoType, error) {
-		require.Equal(t, testAppTypes, pkg)
-		require.Equal(t, []string{"WidgetNote"}, kinds)
+	parser.GoTypes = func(request codegen.GoTypesRequest) (*codegen.GoTypes, error) {
+		require.Equal(t, testAppRequest, request)
 		return types, nil
 	}
 	return parser

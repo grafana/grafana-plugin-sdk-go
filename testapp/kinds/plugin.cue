@@ -16,7 +16,17 @@ plugin: {
 		// app/instance
 		"testapp-app": {
 			preferredVersion: "v1"
-			versions: {v1: {}, v1alpha1: goTypes: true}
+			versions: {
+				v1: {}
+				v1alpha1: {
+					goTypes: true
+					// Its parameters, body and response are Go types too, named for the operation.
+					routes: namespaced: "/summarizenotes": POST: {
+						operationId: "summarizeNotes"
+						summary:     "Counts the notes it is sent, and lists those of one severity."
+					}
+				}
+			}
 			kinds: {
 				Settings: {
 					resource:   "app"

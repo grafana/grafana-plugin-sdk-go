@@ -63,6 +63,9 @@ type Version struct {
 	Kinds  []VersionedKind     `json:"kinds"`
 	Routes VersionCustomRoutes `json:"routes,omitempty"`
 
+	// GoPackage is the package GoTypes names, when a kind or a route takes a type from it.
+	GoPackage *GoPackage `json:"-"`
+
 	// ImportedRoutes contribute to the manifest only.
 	ImportedRoutes ScopedRoutes `json:"-"`
 }
@@ -160,9 +163,9 @@ func PreferredVersionKinds(group *GroupDefinition) iter.Seq2[*Version, Versioned
 	}
 }
 
-// eachRoute visits every custom route of the manifest, on the kinds and on the versions, in a fixed
+// EachRoute visits every custom route of the manifest, on the kinds and on the versions, in a fixed
 // order, and keeps the changes the visit makes to the route.
-func (m *GroupDefinition) eachRoute(visit func(version, scope, path, method string, route *CustomRoute) error) error {
+func (m *GroupDefinition) EachRoute(visit func(version, scope, path, method string, route *CustomRoute) error) error {
 	return m.eachRouteMap(func(version, scope string, routes map[string]map[string]CustomRoute) error {
 		for _, path := range slices.Sorted(maps.Keys(routes)) {
 			for _, method := range slices.Sorted(maps.Keys(routes[path])) {
@@ -175,6 +178,25 @@ func (m *GroupDefinition) eachRoute(visit func(version, scope, path, method stri
 		}
 		return nil
 	})
+}
+
+// AllRoutes yields the custom routes of the version and of its kinds, in no fixed order.
+func (v *Version) AllRoutes() iter.Seq[CustomRoute] {
+	return func(yield func(CustomRoute) bool) {
+		scopes := []map[string]map[string]CustomRoute{v.Routes.Namespaced, v.Routes.Cluster}
+		for _, kind := range v.Kinds {
+			scopes = append(scopes, kind.Routes)
+		}
+		for _, routes := range scopes {
+			for _, methods := range routes {
+				for _, route := range methods {
+					if !yield(route) {
+						return
+					}
+				}
+			}
+		}
+	}
 }
 
 // ResolveAnyMethodRoutes makes each route declared with the method "*" the GET route of its path,
@@ -224,7 +246,7 @@ func (m *GroupDefinition) eachRouteMap(each func(version, scope string, routes m
 // ResolveRouteIDs checks that operation IDs are present and unique within each version.
 func (m *GroupDefinition) ResolveRouteIDs() error {
 	seen := map[string]string{} // by version and identifier
-	return m.eachRoute(func(version, scope, path, method string, route *CustomRoute) error {
+	return m.EachRoute(func(version, scope, path, method string, route *CustomRoute) error {
 		at := fmt.Sprintf("%s %s of %s in version %s", method, path, scope, version)
 		id := route.OperationID
 		if id == "" {
@@ -240,7 +262,7 @@ func (m *GroupDefinition) ResolveRouteIDs() error {
 
 // ValidateRouteParams checks the parameters every custom route declares.
 func (m *GroupDefinition) ValidateRouteParams() error {
-	return m.eachRoute(func(version, scope, path, method string, route *CustomRoute) error {
+	return m.EachRoute(func(version, scope, path, method string, route *CustomRoute) error {
 		if err := ValidateRouteParams(path, route.Request); err != nil {
 			return fmt.Errorf("custom route %s %s of %s in version %s: %w", method, path, scope, version, err)
 		}
@@ -251,7 +273,7 @@ func (m *GroupDefinition) ValidateRouteParams() error {
 // ValidateRouteResponseKinds checks the kind that a custom route returns, if it declares one with
 // ResponseKind: it has to be a kind of the same version, and the route cannot also declare a response.
 func (m *GroupDefinition) ValidateRouteResponseKinds() error {
-	return m.eachRoute(func(version, scope, path, method string, route *CustomRoute) error {
+	return m.EachRoute(func(version, scope, path, method string, route *CustomRoute) error {
 		if route.ResponseKind == "" {
 			return nil
 		}

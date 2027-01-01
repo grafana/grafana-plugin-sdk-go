@@ -178,11 +178,11 @@ func (u *universe) objects(kinds []codegen.GoPackageKind) ([]*types.Type, error)
 			if err != nil {
 				return nil, err
 			}
-			object = &types.Type{
+			object = u.write(kind.Kind, types.Type{
 				Name: types.Name{Package: u.pkg.Path, Name: kind.Kind}, Kind: types.Struct,
 				CommentLines: []string{kind.Kind + " is an object with the spec and status this package declares."},
 				Members:      append([]types.Member{typeMeta, objectMeta}, members...),
-			}
+			})
 			if kind.SecureMap {
 				if _, err := u.context.LoadPackages(resourcePath); err != nil {
 					return nil, err
@@ -194,35 +194,44 @@ func (u *universe) objects(kinds []codegen.GoPackageKind) ([]*types.Type, error)
 					Type:         &types.Type{Name: types.Name{Name: "map[string]" + value.String()}, Kind: types.Map, Key: types.String, Elem: value},
 				})
 			}
-			u.pkg.Types[kind.Kind] = object
-			u.written[object] = true
 		}
 		list := u.pkg.Types[kind.Kind+"List"]
 		if !u.declared[kind.Kind+"List"] {
-			list = &types.Type{
+			list = u.write(kind.Kind+"List", types.Type{
 				Name: types.Name{Package: u.pkg.Path, Name: kind.Kind + "List"}, Kind: types.Struct,
 				CommentLines: []string{kind.Kind + "List is a list of " + kind.Kind + " objects."},
 				Members: []types.Member{typeMeta, listMeta, {
 					Name: "Items", Tags: `json:"items"`,
 					Type: &types.Type{Name: types.Name{Name: "[]" + object.String()}, Kind: types.Slice, Elem: object},
 				}},
-			}
-			u.pkg.Types[kind.Kind+"List"] = list
-			u.written[list] = true
+			})
 		}
 		out = append(out, object, list)
 	}
 	return out, nil
 }
 
-// openAPIFile writes GetOpenAPIDefinitions for the kinds, the types they use and the types that
-// the package's openapi-gen tags select.
+// write gives a type of the package the form in which generate writes it. Other types can hold the
+// one that is there, so it stays the same value.
+func (u *universe) write(name string, t types.Type) *types.Type {
+	out := u.pkg.Types[name]
+	if out == nil {
+		out = &types.Type{}
+		u.pkg.Types[name] = out
+	}
+	*out = t
+	u.written[out] = true
+	return out
+}
+
+// openAPIFile writes GetOpenAPIDefinitions for the kinds, the types they use, the types of routes and
+// those that the package's openapi-gen tags select.
 func (u *universe) openAPIFile(objects []*types.Type) ([]byte, error) {
 	described := map[types.Name]*types.Type{}
 	for _, t := range objects {
 		u.reach(t, described)
 	}
-	for _, t := range u.taggedModels() {
+	for _, t := range u.models() {
 		u.reach(t, described)
 	}
 	defer normalize(described)()

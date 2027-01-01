@@ -3,12 +3,19 @@ package gotypes
 import (
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+
+	"k8s.io/gengo/v2/types"
 )
 
 const (
@@ -17,14 +24,26 @@ const (
 	generatedFromCUE = "Code generated - EDITING IS FUTILE."
 )
 
-// declarations lists what the author's Go files in dir declare. It also returns the files of an
-// earlier run that declare the same, such as the types of a kind that moved from CUE to Go.
-func declarations(dir string) (declared map[string]bool, replaced []string, err error) {
+// source is what the Go files in a directory declare.
+type source struct {
+	pkg string
+	// declared is what the author's files declare.
+	declared map[string]bool
+	// aliases are the author's type aliases, with the type each names.
+	aliases map[string]types.Name
+	// present also has what generate's own files declare, without the replaced ones.
+	present map[string]bool
+	// replaced are the files of an earlier run that declare what the author now does, such as the
+	// types of a kind that moved from CUE to Go.
+	replaced []string
+}
+
+func declarations(dir string) (*source, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	declared = make(map[string]bool)
+	out := &source{declared: map[string]bool{}, aliases: map[string]types.Name{}}
 	generated := make(map[string]map[string]bool)
 	for _, entry := range entries {
 		name := entry.Name()
@@ -33,24 +52,91 @@ func declarations(dir string) (declared map[string]bool, replaced []string, err 
 		}
 		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, parser.ParseComments|parser.SkipObjectResolution)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		names := declared
+		out.pkg = file.Name.Name
+		names := out.declared
 		if ownFile(file) {
 			names = make(map[string]bool)
 			generated[filepath.Join(dir, name)] = names
 		}
 		addDeclarations(file, names)
+		addAliases(file, out.aliases)
 	}
+	out.present = maps.Clone(out.declared)
 	for file, names := range generated {
-		for name := range names {
-			if declared[name] {
-				replaced = append(replaced, file)
-				break
+		if slices.ContainsFunc(slices.Collect(maps.Keys(names)), func(name string) bool { return out.declared[name] }) {
+			out.replaced = append(out.replaced, file)
+			continue
+		}
+		maps.Copy(out.present, names)
+	}
+	return out, nil
+}
+
+// addAliases records the types that aliases name. The parser of Kubernetes' generators forgets the
+// aliases themselves. A type of the file's own package has no package here.
+func addAliases(file *ast.File, aliases map[string]types.Name) {
+	for _, decl := range file.Decls {
+		decl, ok := decl.(*ast.GenDecl)
+		if !ok {
+			continue
+		}
+		for _, spec := range decl.Specs {
+			spec, ok := spec.(*ast.TypeSpec)
+			if !ok || !spec.Assign.IsValid() {
+				continue
+			}
+			switch target := spec.Type.(type) {
+			case *ast.Ident:
+				aliases[spec.Name.Name] = types.Name{Name: target.Name}
+			case *ast.SelectorExpr:
+				if pkg, ok := target.X.(*ast.Ident); ok {
+					aliases[spec.Name.Name] = types.Name{Package: importPath(file, pkg.Name), Name: target.Sel.Name}
+				}
 			}
 		}
 	}
-	return declared, replaced, nil
+}
+
+// importPath returns the path a file imports under a name.
+func importPath(file *ast.File, name string) string {
+	for _, spec := range file.Imports {
+		p, err := strconv.Unquote(spec.Path.Value)
+		if err == nil && (spec.Name != nil && spec.Name.Name == name || spec.Name == nil && path.Base(p) == name) {
+			return p
+		}
+	}
+	return ""
+}
+
+// addMissing writes a temporary file with the kinds that generate has yet to write to the package,
+// so that the author's types can use them on the first run. An overlay cannot add a file: the
+// parser reads files from disk.
+func (s *source) addMissing(dir string, kinds []string) (cleanup func(), err error) {
+	var b strings.Builder
+	for _, kind := range kinds {
+		for _, name := range []string{kind, kind + "List"} {
+			if !s.present[name] {
+				// The methods are what deepcopy-gen calls to copy a kind written in CUE.
+				fmt.Fprintf(&b, "\ntype %[1]s struct{ fields map[string]string }\n\nfunc (*%[1]s) DeepCopyInto(*%[1]s) {}\n\nfunc (*%[1]s) DeepCopy() *%[1]s { return nil }\n", name)
+			}
+		}
+	}
+	if b.Len() == 0 {
+		return func() {}, nil
+	}
+	f, err := os.CreateTemp(dir, "gotypes_*_gen.go")
+	if err != nil {
+		return nil, err
+	}
+	cleanup = func() { _ = os.Remove(f.Name()) }
+	_, err = f.WriteString("// " + generatedBy + ". DO NOT EDIT.\n\npackage " + s.pkg + "\n" + b.String())
+	if err = errors.Join(err, f.Close()); err != nil {
+		cleanup()
+		return nil, err
+	}
+	return cleanup, nil
 }
 
 func addDeclarations(file *ast.File, declared map[string]bool) {

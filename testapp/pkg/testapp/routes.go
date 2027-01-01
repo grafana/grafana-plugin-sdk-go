@@ -14,6 +14,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	routev1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testapp/v1alpha1"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
+	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1alpha1"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/greeting"
 )
 
@@ -25,6 +26,7 @@ func newRoutes(widget *testappv1.Widget) http.Handler {
 	mux := http.NewServeMux()
 	server := &routeServer{widget: widget}
 	routev1alpha1.RegisterRoutes(mux, server)
+	testappv1alpha1.RegisterRoutes(mux, server)
 	testappv1.RegisterSettingsRoutes(mux, server)
 	if widget != nil {
 		testappv1.RegisterWidgetRoutes(mux, server)
@@ -72,6 +74,19 @@ func (*routeServer) Echo(_ context.Context, req routev1alpha1.EchoRequest) (*rou
 		Message: req.Body.Message,
 		Length:  int64(len(req.Body.Message)),
 	}, nil
+}
+
+// SummarizeNotes takes and returns types that the author wrote in Go.
+func (*routeServer) SummarizeNotes(_ context.Context, _ string, req testappv1alpha1.SummarizeNotesRequest) (*testappv1alpha1.SummarizeNotesResponse, error) {
+	routeCalls.WithLabelValues("summarizenotes").Inc()
+
+	out := &testappv1alpha1.SummarizeNotesResponse{Count: len(req.Body.Notes)}
+	for _, note := range req.Body.Notes {
+		if note.Severity != "" && note.Severity == req.Params.Severity {
+			out.Notes = append(out.Notes, note)
+		}
+	}
+	return out, nil
 }
 
 // The managed instance owns the decoded parent revision.

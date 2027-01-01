@@ -1,0 +1,10 @@
+{
+  "method": "POST",
+  "path": "/apis/testapp-app/v1alpha1/namespaces/default/summarizenotes?severity=warning",
+  "body": {
+    "notes": [
+      {"widget": "welcome", "text": "Looks good."},
+      {"widget": "welcome", "text": "Too large.", "severity": "warning"}
+    ]
+  }
+}

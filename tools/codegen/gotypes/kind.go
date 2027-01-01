@@ -82,6 +82,36 @@ func (u *universe) kind(kind string, definitions map[string]map[string]any) (*co
 	return out, nil
 }
 
+// payload describes a struct that routes use.
+func (u *universe) payload(t *types.Type, definitions map[string]map[string]any, kinds []string) *codegen.GoPayload {
+	names := schemaNames(u.pkg.Path, definitions)
+	out := &codegen.GoPayload{Name: names[t.Name.String()], Schemas: map[string]any{}}
+	isKind := func(goName string) bool {
+		name, ok := strings.CutPrefix(goName, u.pkg.Path+".")
+		return ok && slices.Contains(kinds, name)
+	}
+	for queue := []string{t.Name.String()}; len(queue) > 0; queue = queue[1:] {
+		name := names[queue[0]]
+		if isKind(queue[0]) {
+			if !slices.Contains(out.Kinds, name) {
+				out.Kinds = append(out.Kinds, name)
+			}
+			continue
+		}
+		if _, ok := out.Schemas[name]; ok {
+			continue
+		}
+		out.Schemas[name] = clean(definitions[queue[0]], names)
+		queue = append(queue, references(definitions[queue[0]])...)
+	}
+	for _, m := range t.Members {
+		if m.Embedded {
+			out.Embedded = append(out.Embedded, m.Name)
+		}
+	}
+	return out
+}
+
 // typeName returns the Go expression for a type that the package uses in a kind's top-level field.
 func (u *universe) typeName(t *types.Type) string {
 	if t.Name.Package == u.pkg.Path {

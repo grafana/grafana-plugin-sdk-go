@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"go/ast"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,62 +34,94 @@ import (
 
 const metav1Path = "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-// Loader reads kinds from a local package, such as ./pkg/apis/widgets/v1. The package need not
-// compile: its types can use code that generate has not written yet.
+// Loader reads kinds and the types of routes from a local package. The package need not compile:
+// its types can use code that generate has not written yet.
 //
 // A kind is either a struct with the kind's name, which holds the metadata and the fields of the
 // object, or only its <Kind>Spec and optional <Kind>Status structs.
-func Loader(ctx context.Context) func(pkg string, kinds []string) (map[string]*codegen.GoType, error) {
+func Loader(ctx context.Context) func(codegen.GoTypesRequest) (*codegen.GoTypes, error) {
 	// Versions can share a package, and loading one takes seconds.
-	loaded := map[string]map[string]*codegen.GoType{}
-	return func(pkg string, kinds []string) (map[string]*codegen.GoType, error) {
-		key := pkg + " " + strings.Join(kinds, " ")
+	loaded := map[string]*codegen.GoTypes{}
+	return func(request codegen.GoTypesRequest) (*codegen.GoTypes, error) {
+		key := fmt.Sprintf("%+v", request)
 		if out, ok := loaded[key]; ok {
 			return out, nil
 		}
-		if !strings.HasPrefix(pkg, "./") || !filepath.IsLocal(pkg) || strings.Contains(pkg, "...") {
-			return nil, fmt.Errorf("expected a local Go package such as ./pkg/apis/widgets/v1")
-		}
-		// The parser logs a warning for each type alias with a comment of its own. What it logs as
-		// an error it also returns.
-		klog.LogToStderr(false)
-		klog.SetOutput(io.Discard)
-		declared, replaced, err := declarations(pkg)
+		out, err := read(ctx, request)
 		if err != nil {
 			return nil, err
-		}
-		env, cleanup, err := without(replaced)
-		if err != nil {
-			return nil, err
-		}
-		defer cleanup()
-		universe, err := load(pkg, kinds, declared, env)
-		if err != nil {
-			return nil, err
-		}
-		if err := checkFields(universe.reached); err != nil {
-			return nil, err
-		}
-		definitions, err := universe.definitions(ctx, pkg)
-		if err != nil {
-			return nil, err
-		}
-		shared := &codegen.GoPackage{Path: universe.pkg.Path, Declared: declared, Files: universe.files}
-		for _, t := range universe.taggedModels() {
-			shared.Tagged = append(shared.Tagged, t.Name.Name)
-		}
-		out := make(map[string]*codegen.GoType, len(kinds))
-		for _, kind := range kinds {
-			t, err := universe.kind(kind, definitions)
-			if err != nil {
-				return nil, fmt.Errorf("kind %s: %w", kind, err)
-			}
-			t.Package = shared
-			out[kind] = t
 		}
 		loaded[key] = out
 		return out, nil
 	}
+}
+
+func read(ctx context.Context, request codegen.GoTypesRequest) (*codegen.GoTypes, error) {
+	pkg := request.Package
+	if !strings.HasPrefix(pkg, "./") || !filepath.IsLocal(pkg) || strings.Contains(pkg, "...") {
+		return nil, fmt.Errorf("expected a local Go package such as ./pkg/apis/widgets/v1")
+	}
+	// The parser logs a warning for each type alias with a comment of its own. What it logs as
+	// an error it also returns.
+	klog.LogToStderr(false)
+	klog.SetOutput(io.Discard)
+	source, err := declarations(pkg)
+	if err != nil {
+		return nil, err
+	}
+	request.Payloads = slices.DeleteFunc(slices.Clone(request.Payloads), func(name string) bool { return !source.declared[name] })
+	out := &codegen.GoTypes{Kinds: map[string]*codegen.GoType{}, Payloads: map[string]*codegen.GoPayload{}}
+	if len(request.Kinds)+len(request.Payloads) == 0 {
+		return out, nil
+	}
+	if len(request.Payloads) > 0 {
+		cleanup, err := source.addMissing(pkg, slices.Concat(request.Kinds, request.Generated))
+		if err != nil {
+			return nil, err
+		}
+		defer cleanup()
+	}
+	env, cleanup, err := without(source.replaced)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	universe, err := load(request, source, env)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkFields(universe.reached); err != nil {
+		return nil, err
+	}
+	definitions, err := universe.definitions(ctx, pkg)
+	if err != nil {
+		return nil, err
+	}
+	// The names of the version's kinds are taken, whether or not a schema was read for them.
+	for _, kind := range slices.Concat(request.Kinds, request.Generated) {
+		if name := universe.pkg.Path + "." + kind; definitions[name] == nil {
+			definitions[name] = map[string]any{}
+		}
+	}
+	out.Package = &codegen.GoPackage{Path: universe.pkg.Path, Declared: source.declared, Files: universe.files}
+	for name, t := range universe.models() {
+		if name.Package == universe.pkg.Path && ast.IsExported(name.Name) && universe.authored(t) {
+			out.Package.Models = append(out.Package.Models, name.Name)
+		}
+	}
+	slices.Sort(out.Package.Models)
+	for _, kind := range request.Kinds {
+		t, err := universe.kind(kind, definitions)
+		if err != nil {
+			return nil, fmt.Errorf("kind %s: %w", kind, err)
+		}
+		t.Package = out.Package
+		out.Kinds[kind] = t
+	}
+	for name, t := range universe.payloads {
+		out.Payloads[name] = universe.payload(t, definitions, slices.Concat(request.Kinds, request.Generated))
+	}
+	return out, nil
 }
 
 type universe struct {
@@ -98,11 +131,14 @@ type universe struct {
 	declared map[string]bool
 	// reached are the struct types that need a schema, by name.
 	reached map[types.Name]*types.Type
+	// payloads are the structs that routes use, by the name the author gave them.
+	payloads map[string]*types.Type
 	// written are the object and list types that generate writes.
 	written map[*types.Type]bool
 }
 
-func load(pkg string, kinds []string, declared map[string]bool, env []string) (*universe, error) {
+func load(request codegen.GoTypesRequest, source *source, env []string) (*universe, error) {
+	pkg := request.Package
 	// Every object and list has metadata from metav1.
 	patterns := []string{pkg, metav1Path}
 	for {
@@ -122,10 +158,10 @@ func load(pkg string, kinds []string, declared map[string]bool, env []string) (*
 		if len(path) != 1 {
 			return nil, fmt.Errorf("%s names %d packages", pkg, len(path))
 		}
-		u := &universe{env: env, context: c, pkg: c.Universe[path[0]], declared: declared, reached: map[types.Name]*types.Type{}, written: map[*types.Type]bool{}}
-		u.forgetGenerated()
+		u := &universe{env: env, context: c, pkg: c.Universe[path[0]], declared: source.declared, reached: map[types.Name]*types.Type{}, payloads: map[string]*types.Type{}, written: map[*types.Type]bool{}}
+		u.forgetGenerated(request.Generated)
 		all := map[types.Name]*types.Type{}
-		for _, kind := range kinds {
+		for _, kind := range request.Kinds {
 			members, err := u.members(kind)
 			if err != nil {
 				return nil, fmt.Errorf("kind %s: %w", kind, err)
@@ -137,6 +173,16 @@ func load(pkg string, kinds []string, declared map[string]bool, env []string) (*
 				}
 			}
 		}
+		for _, name := range request.Payloads {
+			t, err := u.resolve(name, source.aliases)
+			if err != nil {
+				return nil, err
+			}
+			u.payloads[name] = t
+		}
+		found := u.reachPayloads(slices.Concat(request.Kinds, request.Generated))
+		maps.Copy(u.reached, found)
+		maps.Copy(all, found)
 		for _, t := range u.taggedModels() {
 			u.reach(t, all)
 		}
@@ -157,10 +203,61 @@ func load(pkg string, kinds []string, declared map[string]bool, env []string) (*
 	}
 }
 
-// forgetGenerated removes the methods that generate wrote in an earlier run, so that they are written again.
-func (u *universe) forgetGenerated() {
+// resolve returns the struct that a route's type is, or is an alias of.
+func (u *universe) resolve(name string, aliases map[string]types.Name) (*types.Type, error) {
+	target := types.Name{Package: u.pkg.Path, Name: name}
+	for target.Package == u.pkg.Path {
+		next, ok := aliases[target.Name]
+		if !ok {
+			break
+		}
+		if target = next; target.Package == "" {
+			target.Package = u.pkg.Path
+		}
+	}
+	var t *types.Type
+	if pkg := u.context.Universe[target.Package]; pkg != nil {
+		t = pkg.Types[target.Name]
+	}
+	if t == nil || t.Kind != types.Struct {
+		return nil, fmt.Errorf("%s.%s is not a struct: a route's parameters, body and response are structs", u.pkg.Path, name)
+	}
+	return t, nil
+}
+
+// reachPayloads returns the struct types that routes use, without the version's kinds and what only
+// those use: the manifest describes them already.
+func (u *universe) reachPayloads(kinds []string) map[types.Name]*types.Type {
+	found := map[types.Name]*types.Type{}
+	for _, kind := range kinds {
+		found[types.Name{Package: u.pkg.Path, Name: kind}] = &types.Type{}
+	}
+	for _, t := range u.payloads {
+		u.reach(t, found)
+	}
+	for _, kind := range kinds {
+		delete(found, types.Name{Package: u.pkg.Path, Name: kind})
+	}
+	return found
+}
+
+// models returns the types that GetOpenAPIDefinitions describes besides the kinds'.
+func (u *universe) models() map[types.Name]*types.Type {
+	out := map[types.Name]*types.Type{}
+	for _, t := range u.payloads {
+		u.reach(t, out)
+	}
+	for _, t := range u.taggedModels() {
+		out[t.Name] = t
+	}
+	return out
+}
+
+// forgetGenerated removes the methods that generate wrote in an earlier run, so that they are written
+// again. It keeps those of the kinds that it writes from CUE.
+func (u *universe) forgetGenerated(generated []string) {
 	for name, t := range u.pkg.Types {
-		if t.Name.Package != u.pkg.Path || t.Kind == types.Interface || strings.Contains(name, "[") {
+		if t.Name.Package != u.pkg.Path || t.Kind == types.Interface || strings.Contains(name, "[") || slices.Contains(generated, strings.TrimSuffix(name, "List")) {
 			continue
 		}
 		for method := range t.Methods {

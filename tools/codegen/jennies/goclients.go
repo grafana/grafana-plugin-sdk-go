@@ -183,7 +183,8 @@ func getCustomRouteInfo(customRoute codegen.CustomRoute, version *codegen.Versio
 		TypeName:     toExportedFieldName(customRoute.OperationID),
 		ResponseType: respType,
 		HasParams:    customRoute.Request.QuerySchema().Exists(),
-		HasBody:      customRoute.Request.Body.Exists(),
+		HasBody:      customRoute.Request.Body.Exists() || customRoute.Go.Body != nil,
+		GoParams:     customRoute.Go.Params != nil,
 	}
 	return md, nil
 }

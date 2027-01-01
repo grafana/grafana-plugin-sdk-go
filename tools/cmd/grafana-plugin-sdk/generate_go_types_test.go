@@ -200,10 +200,149 @@ func TestGenerateGoTypesComplete(t *testing.T) {
 	require.Contains(t, files[dir+"/gadget/v1/loose_object_gen.go"], "resource.CopyObjectInto")
 	require.NotContains(t, files[dir+"/gadget/v1/note_object_gen.go"], "DeepCopy")
 
-	// An overlay adds the generated files to the package without writing them there.
+	runGenerated(t, files, dir, completeProgram)
+
+	// Only Grafana's own groups get the function, and only when it covers every kind.
+	files, err = generateSample(t, completeGroup, func(cfg *config.Config) {
+		beside(cfg)
+		cfg.Codegen.CoreApp, cfg.Codegen.TypesOnly, cfg.Definitions.GenManifest = false, true, false
+	})
+	require.NoError(t, err)
+	require.Contains(t, files, dir+"/gadget/v1/deepcopy_gen.go")
+	require.NotContains(t, files, dir+"/gadget/v1/openapi_gen.go")
+	files, err = generateSample(t, strings.Replace(completeGroup, "Loose: versions: v1: {}", "Loose: versions: v1: schema: spec: a: string", 1), beside)
+	require.NoError(t, err)
+	require.Contains(t, files, dir+"/gadget/v1/deepcopy_gen.go")
+	require.NotContains(t, files, dir+"/gadget/v1/openapi_gen.go")
+}
+
+const routesGroup = `"thing.ext.grafana.app": {
+	versions: {
+		v1: {
+			goTypes: true
+			routes: namespaced: {
+				"/find": GET: {operationId: "findNotes", request: parameters: [{name: "X-Trace", in: "header"}]}
+				"/save/{name}": POST: operationId: "saveNote"
+				"/latest": GET: operationId: "latestNote"
+				"/inline": GET: {operationId: "inline", response: ok: bool}
+			}
+		}
+		v2: {
+			goTypes: "./testdata/routes/thing/v1"
+			routes: cluster: "/find": GET: operationId: "findNotes"
+		}
+	}
+	kinds: {
+		Note: versions: {
+			v1: routes: "/links": GET: operationId: "noteLinks"
+			v2: {}
+		}
+		Widget: versions: [string]: schema: spec: title: string
+		Widget: versions: {v1: {}, v2: {}}
+		[string]: hooks: conversions: default: engine: "plugin"
+	}
+}`
+
+const routesProgram = `package main
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"io"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	v1 "` + sampleModule + `/testdata/routes/thing/v1"
+	v2 "` + sampleModule + `/testdata/routes/thing/v2"
+	"github.com/grafana/grafana-plugin-sdk-go/v3/resource"
+)
+
+type server struct{}
+
+func (server) FindNotes(_ context.Context, _ string, r v1.FindNotesRequest) (*v1.FindNotesResponse, error) {
+	note := v1.Note{Spec: v1.NoteSpec{Text: fmt.Sprint(r.Params.Text, r.Params.Mode, r.Params.Tags, *r.Params.Limit)}}
+	return &v1.FindResults{Items: []v1.Note{note}}, nil
+}
+
+func (server) SaveNote(_ context.Context, _ string, r v1.SaveNoteRequest) (*v1.SaveNoteResponse, error) {
+	return &metav1.Status{Message: r.Path.Name + r.Body.Link.URL}, nil
+}
+
+func (server) LatestNote(context.Context, string, v1.LatestNoteRequest) (*v1.LatestNoteResponse, error) {
+	return &v1.Note{Spec: v1.NoteSpec{Text: "latest"}}, nil
+}
+
+func (server) Inline(context.Context, string, v1.InlineRequest) (*v1.InlineResponse, error) {
+	return &v1.InlineResponse{Ok: true}, nil
+}
+
+// client sends requests to the server.
+type client struct {
+	resource.CustomRouteClient
+	mux *http.ServeMux
+}
+
+func (c client) NamespacedRequest(_ context.Context, namespace string, o resource.CustomRouteRequestOptions) ([]byte, error) {
+	p := o.Path
+	if o.PathParams != nil {
+		p = "/save/" + o.PathParams["name"]
+	}
+	r := httptest.NewRequest(o.Verb, "/apis/thing.ext.grafana.app/v1/namespaces/"+namespace+p+"?"+o.Query.Encode(), o.Body)
+	w := httptest.NewRecorder()
+	c.mux.ServeHTTP(w, r)
+	data, err := io.ReadAll(w.Body)
+	if w.Code != 200 {
+		return nil, fmt.Errorf("%d: %s", w.Code, data)
+	}
+	return data, err
+}
+
+func equal(got, want any) {
+	if got != want {
+		panic(fmt.Sprintf("got %v, want %v", got, want))
+	}
+}
+
+func must[T any](value T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return value
+}
+
+func main() {
+	mux := http.NewServeMux()
+	v1.RegisterRoutes(mux, server{})
+	c := v1.NewCustomRouteClient(client{mux: mux})
+	ctx := context.Background()
+	found := must(c.FindNotes(ctx, "default", v1.FindNotesRequest{Params: v1.FindNotesRequestParams{Text: "a b", Mode: v1.ModeFuzzy, Tags: []string{"x", "y"}, Limit: new(int32(3))}}))
+	equal(found.Items[0].Spec.Text, "a bfuzzy[x y] 3")
+	equal(must(c.SaveNote(ctx, "default", v1.SaveNoteRequest{Path: v1.SaveNoteRequestPath{Name: "n"}, Body: v1.SaveNoteRequestBody{Link: v1.Link{URL: "/u"}}})).Message, "n/u")
+	equal(must(c.LatestNote(ctx, "default", v1.LatestNoteRequest{})).Spec.Text, "latest")
+	equal(must(c.Inline(ctx, "default", v1.InlineRequest{})).Ok, true)
+	var _ *v2.FindNotesResponse = found
+	var _ v2.FindNotesRequestParams = v1.FindNotesRequestParams{}
+
+	// The types hold kinds that generate writes, and are copied with them.
+	found.Items[0].Spec.Tags = []string{"a"}
+	found.Widgets = []v1.Widget{{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"a": "b"}}}}
+	copied := found.DeepCopy()
+	copied.Items[0].Spec.Tags[0] = "c"
+	copied.Widgets[0].Labels["a"] = "c"
+	equal(found.Items[0].Spec.Tags[0], "a")
+	equal(found.Widgets[0].Labels["a"], "b")
+}
+`
+
+// runGenerated runs a program with the generated files, which an overlay adds to their packages
+// without writing them there.
+func runGenerated(t *testing.T, files map[string]string, dir, program string) {
+	t.Helper()
 	tmp := t.TempDir()
 	overlay := map[string]map[string]string{"Replace": {}}
-	files[dir+"/run/main.go"] = completeProgram
+	files[dir+"/run/main.go"] = program
 	for name, data := range files {
 		if path.Ext(name) != ".go" {
 			continue
@@ -219,17 +358,87 @@ func TestGenerateGoTypesComplete(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(tmp, "overlay.json"), raw, 0o600))
 	out, err := exec.CommandContext(t.Context(), "go", "run", "-overlay", filepath.Join(tmp, "overlay.json"), "./"+dir+"/run").CombinedOutput() // #nosec G204 -- the go command
 	require.NoError(t, err, string(out))
+}
 
-	// Only Grafana's own groups get the function, and only when it covers every kind.
-	files, err = generateSample(t, completeGroup, func(cfg *config.Config) {
-		beside(cfg)
-		cfg.Codegen.CoreApp, cfg.Codegen.TypesOnly, cfg.Definitions.GenManifest = false, true, false
-	})
+// TestGenerateGoTypesRoutes generates routes whose types are written in Go, and calls the server
+// with the client.
+func TestGenerateGoTypesRoutes(t *testing.T) {
+	const dir = "testdata/routes"
+	plugin := func(cfg *config.Config) {
+		cfg.Codegen.TsEnabled, cfg.Codegen.CoreApp, cfg.Codegen.GoServerEnabled = false, false, true
+		cfg.Codegen.GoGenPath = dir
+		cfg.Definitions.PluginManifestPath = "plugin.api.json"
+	}
+	files, err := generateSample(t, routesGroup+`
+		plugin: {id: "thing-app", server: true}
+		plugin: apis: "thing-app": {versions: v1: {}, kinds: Settings: {resource: "app", versions: v1: {health: {}, schema: spec: {}}}}`, plugin)
 	require.NoError(t, err)
-	require.Contains(t, files, dir+"/gadget/v1/deepcopy_gen.go")
-	require.NotContains(t, files, dir+"/gadget/v1/openapi_gen.go")
-	files, err = generateSample(t, strings.Replace(completeGroup, "Loose: versions: v1: {}", "Loose: versions: v1: schema: spec: a: string", 1), beside)
+	require.NotContains(t, files[dir+"/thing/v1/routes_gen.go"], "FindNotes")
+	require.Contains(t, files[dir+"/thing/v1/routes_gen.go"], "type InlineResponse struct")
+	left, err := filepath.Glob(dir + "/thing/v1/gotypes_*")
 	require.NoError(t, err)
-	require.Contains(t, files, dir+"/gadget/v1/deepcopy_gen.go")
-	require.NotContains(t, files, dir+"/gadget/v1/openapi_gen.go")
+	require.Empty(t, left)
+
+	var doc struct {
+		Spec struct {
+			APIs []struct {
+				Kinds    map[string]any
+				Versions []struct {
+					Name    string
+					OpenAPI struct {
+						Paths      map[string]map[string]any
+						Components struct{ Schemas map[string]any }
+					}
+				}
+			}
+		}
+	}
+	require.NoError(t, json.Unmarshal([]byte(files["plugin.api.json"]), &doc, json.MatchCaseInsensitiveNames(true)), files["plugin.api.json"])
+	openapi := doc.Spec.APIs[1].Versions[0].OpenAPI
+	find := openapi.Paths["/namespaces/{namespace}/find"]["get"].(map[string]any)
+	raw, err := json.Marshal(find["parameters"])
+	require.NoError(t, err)
+	require.JSONEq(t, `[
+		{"name": "limit", "in": "query", "description": "Limit is the most notes to return.", "schema": {"type": "integer", "format": "int32", "description": "Limit is the most notes to return."}},
+		{"name": "mode", "in": "query", "description": "Possible enum values:\n - `+"`\\\"exact\\\"`\\n - `\\\"fuzzy\\\"`"+`", "schema": {"type": "string", "enum": ["exact", "fuzzy"], "description": "Possible enum values:\n - `+"`\\\"exact\\\"`\\n - `\\\"fuzzy\\\"`"+`"}},
+		{"name": "tags", "in": "query", "schema": {"type": "array", "items": {"type": "string"}}},
+		{"name": "text", "in": "query", "required": true, "description": "Text is what to look for.", "schema": {"type": "string", "minLength": 2, "description": "Text is what to look for."}},
+		{"name": "X-Trace", "in": "header", "schema": {"type": "string"}}
+	]`, string(raw))
+	raw, err = json.Marshal(openapi.Paths)
+	require.NoError(t, err)
+	for _, ref := range []string{"FindResults", "SaveNoteRequestBody", "Status", "Note"} {
+		require.Contains(t, string(raw), `{"$ref":"#/components/schemas/`+ref+`"}`)
+	}
+	for _, name := range []string{"FindResults", "Link", "ListMeta", "SaveNoteRequestBody", "Status", "Note", "Note.spec", "Widget", "Widget.spec", "NoteLinksResponse"} {
+		require.Contains(t, openapi.Components.Schemas, name)
+	}
+	require.NotContains(t, openapi.Components.Schemas, "FindNotesRequestParams")
+	require.NotContains(t, openapi.Components.Schemas, "NoteSpec", "a kind is described once")
+	require.NotContains(t, openapi.Components.Schemas, "ObjectMeta")
+
+	runGenerated(t, files, dir, routesProgram)
+}
+
+func TestGenerateGoTypesRouteErrors(t *testing.T) {
+	for _, tc := range []struct{ name, route, want string }{
+		{"no response", `operationId: "missing"`, "declare the Go type MissingResponse in"},
+		{"response twice", `{operationId: "findNotes", response: a: string}`, "the Go type FindNotesResponse is the response: remove response"},
+		{"response kind", `{operationId: "findNotes", responseKind: "Note"}`, "remove response or responseKind"},
+		{"metadata", `{operationId: "findNotes", responseMetadata: listMeta: true}`, "remove responseMetadata"},
+		{"query twice", `{operationId: "findNotes", request: parameters: [{name: "q", in: "query"}]}`, "the Go type FindNotesRequestParams has the query parameters"},
+		{"body twice", `{operationId: "saveNote", request: body: a: string}`, "remove request.body"},
+		{"embedded", `operationId: "embedded"`, "it embeds Link"},
+		{"nested", `operationId: "nested"`, "field link: a query parameter is"},
+		{"list", `operationId: "list"`, "ListResponse is not a struct"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := generateSample(t, `"thing.ext.grafana.app": {
+				versions: v1: {goTypes: "./testdata/routes/thing/v1", routes: cluster: "/a": GET: `+tc.route+`}
+				kinds: Note: versions: v1: {}
+				kinds: Widget: versions: v1: schema: spec: title: string
+			}`, func(cfg *config.Config) { cfg.Codegen.GoEnabled = false })
+			require.ErrorContains(t, err, tc.want)
+		})
+	}
 }

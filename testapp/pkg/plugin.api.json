@@ -15,7 +15,130 @@
           },
           {
             "name": "v1alpha1",
-            "served": true
+            "served": true,
+            "openapi": {
+              "paths": {
+                "/namespaces/{namespace}/summarizenotes": {
+                  "parameters": [
+                    {
+                      "in": "path",
+                      "name": "namespace",
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  ],
+                  "post": {
+                    "operationId": "summarizeNotes",
+                    "parameters": [
+                      {
+                        "description": "Severity selects the notes to list. Without it, none are.\n\nPossible enum values:\n - `\"info\"`\n - `\"warning\"`",
+                        "in": "query",
+                        "name": "severity",
+                        "schema": {
+                          "description": "Severity selects the notes to list. Without it, none are.\n\nPossible enum values:\n - `\"info\"`\n - `\"warning\"`",
+                          "enum": [
+                            "info",
+                            "warning"
+                          ],
+                          "type": "string"
+                        }
+                      }
+                    ],
+                    "requestBody": {
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "$ref": "#/components/schemas/SummarizeNotesRequestBody"
+                          }
+                        }
+                      },
+                      "description": "SummarizeNotesRequestBody holds the notes to summarize.",
+                      "required": true
+                    },
+                    "responses": {
+                      "default": {
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "$ref": "#/components/schemas/SummarizeNotesResponse"
+                            }
+                          }
+                        },
+                        "description": "Default OK response"
+                      }
+                    },
+                    "summary": "Counts the notes it is sent, and lists those of one severity."
+                  }
+                }
+              },
+              "components": {
+                "schemas": {
+                  "SummarizeNotesRequestBody": {
+                    "description": "SummarizeNotesRequestBody holds the notes to summarize.",
+                    "properties": {
+                      "notes": {
+                        "items": {
+                          "$ref": "#/components/schemas/WidgetNoteSpec"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "notes"
+                    ],
+                    "type": "object"
+                  },
+                  "SummarizeNotesResponse": {
+                    "description": "SummarizeNotesResponse is the summary.",
+                    "properties": {
+                      "count": {
+                        "format": "int32",
+                        "type": "integer"
+                      },
+                      "notes": {
+                        "items": {
+                          "$ref": "#/components/schemas/WidgetNoteSpec"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "count"
+                    ],
+                    "type": "object"
+                  },
+                  "WidgetNoteSpec": {
+                    "description": "WidgetNoteSpec is a remark about a widget.",
+                    "properties": {
+                      "severity": {
+                        "description": "Possible enum values:\n - `\"info\"`\n - `\"warning\"`",
+                        "enum": [
+                          "info",
+                          "warning"
+                        ],
+                        "type": "string"
+                      },
+                      "text": {
+                        "description": "Text is the note, in Markdown.",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "widget": {
+                        "description": "Widget is the name of the widget the note is about.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "widget",
+                      "text"
+                    ],
+                    "type": "object"
+                  }
+                }
+              }
+            }
           }
         ],
         "kinds": {

@@ -39,7 +39,7 @@ func (g *GoObjectGenerator) Generate(api *codegen.GroupDefinition) (codejen.File
 	}
 	for _, version := range api.SortedVersions() {
 		beside := version.GoPackageAt(g.PackagePath(api.Group, version.Name))
-		openAPI := g.OpenAPIDefinitions && !slices.ContainsFunc(version.Kinds, func(k codegen.VersionedKind) bool { return k.Go == nil })
+		openAPI := g.OpenAPIDefinitions && len(version.Kinds) > 0 && !slices.ContainsFunc(version.Kinds, func(k codegen.VersionedKind) bool { return k.Go == nil })
 		var kinds []codegen.GoPackageKind
 		written := map[string]bool{} // kinds can share a type
 		for _, kind := range version.Kinds {
@@ -48,7 +48,7 @@ func (g *GoObjectGenerator) Generate(api *codegen.GroupDefinition) (codejen.File
 			}
 			names := append([]string{kind.Kind, kind.Kind + "List"}, kind.Go.Models...)
 			if beside != nil && openAPI {
-				names = append(names, beside.Tagged...)
+				names = append(names, beside.Models...)
 			}
 			names = slices.DeleteFunc(names, func(name string) bool {
 				seen := written[name]

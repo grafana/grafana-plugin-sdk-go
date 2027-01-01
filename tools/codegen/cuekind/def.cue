@@ -479,7 +479,8 @@ Version: S={
 	// goTypes says that Go declares this version's kinds. A kind without a schema takes it from the
 	// Go type with its name, or from its <Kind>Spec and <Kind>Status types. true means that the types
 	// are in the package generate writes the version to. Types in another local package need its path,
-	// such as "./pkg/widgets".
+	// such as "./pkg/widgets". A route takes its query parameters, body and response from
+	// <OperationId>RequestParams, <OperationId>RequestBody and <OperationId>Response if Go declares them.
 	goTypes?: true | =~"^\\./.+"
 	// Inline OpenAPI paths and components, relative to the version root.
 	openapi?: {paths: [string]: _, components?: [string]: _}

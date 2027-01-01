@@ -83,6 +83,8 @@ type CustomRouteParam struct {
 	Example any `json:"example,omitempty"`
 	// Schema is the type of the parameter, which is a string when it is not declared.
 	Schema cue.Value `json:"schema,omitempty"`
+	// GoSchema is the OpenAPI schema of a parameter that is a field of a Go type.
+	GoSchema map[string]any `json:"-"`
 }
 
 const (
@@ -132,4 +134,6 @@ type CustomRoute struct {
 	// AnyMethod is set on the GET route that a route declared with the method "*" becomes: it
 	// answers every method, and is published, typed and given a client as a GET route.
 	AnyMethod bool `json:"-"`
+	// Go holds the route's types that the version's Go package declares.
+	Go GoRoute `json:"-"`
 }

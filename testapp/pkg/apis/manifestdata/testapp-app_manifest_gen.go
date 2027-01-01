@@ -46,6 +46,14 @@ var appManifestDataTestappApp = sdkmanifest.GroupDefinition{
 		{
 			Name:   "v1alpha1",
 			Served: true,
+
+			OpenAPI: func() sdkmanifest.VersionOpenAPI {
+				var openAPI sdkmanifest.VersionOpenAPI
+				if err := json.Unmarshal([]byte("{\"paths\":{\"/namespaces/{namespace}/summarizenotes\":{\"post\":{\"summary\":\"Counts the notes it is sent, and lists those of one severity.\",\"operationId\":\"summarizeNotes\",\"parameters\":[{\"name\":\"severity\",\"in\":\"query\",\"description\":\"Severity selects the notes to list. Without it, none are.\\n\\nPossible enum values:\\n - `\\\"info\\\"`\\n - `\\\"warning\\\"`\",\"schema\":{\"description\":\"Severity selects the notes to list. Without it, none are.\\n\\nPossible enum values:\\n - `\\\"info\\\"`\\n - `\\\"warning\\\"`\",\"type\":\"string\",\"enum\":[\"info\",\"warning\"]}}],\"requestBody\":{\"description\":\"SummarizeNotesRequestBody holds the notes to summarize.\",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/SummarizeNotesRequestBody\"}}},\"required\":true},\"responses\":{\"default\":{\"description\":\"Default OK response\",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/SummarizeNotesResponse\"}}}}}},\"parameters\":[{\"name\":\"namespace\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\"}}]}},\"components\":{\"schemas\":{\"SummarizeNotesRequestBody\":{\"description\":\"SummarizeNotesRequestBody holds the notes to summarize.\",\"type\":\"object\",\"required\":[\"notes\"],\"properties\":{\"notes\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/components/schemas/WidgetNoteSpec\"}}}},\"SummarizeNotesResponse\":{\"description\":\"SummarizeNotesResponse is the summary.\",\"type\":\"object\",\"required\":[\"count\"],\"properties\":{\"count\":{\"type\":\"integer\",\"format\":\"int32\"},\"notes\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/components/schemas/WidgetNoteSpec\"}}}},\"WidgetNoteSpec\":{\"description\":\"WidgetNoteSpec is a remark about a widget.\",\"type\":\"object\",\"required\":[\"widget\",\"text\"],\"properties\":{\"severity\":{\"description\":\"Possible enum values:\\n - `\\\"info\\\"`\\n - `\\\"warning\\\"`\",\"type\":\"string\",\"enum\":[\"info\",\"warning\"]},\"text\":{\"description\":\"Text is the note, in Markdown.\",\"type\":\"string\",\"minLength\":1},\"widget\":{\"description\":\"Widget is the name of the widget the note is about.\",\"type\":\"string\"}}}}}}"), &openAPI, jsonv1.DefaultOptionsV1()); err != nil {
+					panic(err)
+				}
+				return openAPI
+			}(),
 		},
 	},
 	Kinds: map[string]sdkmanifest.KindDefinition{

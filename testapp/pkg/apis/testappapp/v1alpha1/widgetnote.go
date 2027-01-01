@@ -28,3 +28,20 @@ type WidgetNoteStatus struct {
 	// +listMapKey=type
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 }
+
+// SummarizeNotesRequestParams are the query parameters of the route summarizeNotes.
+type SummarizeNotesRequestParams struct {
+	// Severity selects the notes to list. Without it, none are.
+	Severity NoteSeverity `json:"severity,omitempty"`
+}
+
+// SummarizeNotesRequestBody holds the notes to summarize.
+type SummarizeNotesRequestBody struct {
+	Notes []WidgetNoteSpec `json:"notes"`
+}
+
+// SummarizeNotesResponse is the summary.
+type SummarizeNotesResponse struct {
+	Count int              `json:"count"`
+	Notes []WidgetNoteSpec `json:"notes,omitempty"`
+}

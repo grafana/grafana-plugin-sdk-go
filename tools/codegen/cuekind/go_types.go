@@ -18,25 +18,50 @@ import (
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
-// kindsWithSchema returns the kinds that declare a schema, as "<version>/<Kind>". It reads the
-// author's declaration: unification gives every kind a schema.
-func kindsWithSchema(api cue.Value) map[string]bool {
-	out := map[string]bool{}
+// declaredSchemas are the kinds and routes that declare a schema in CUE, as "<version>/<name>".
+type declaredSchemas struct {
+	kinds map[string]bool
+	// responses holds the operation IDs of the routes that declare what they return.
+	responses map[string]bool
+}
+
+// schemasInCUE reads the author's declaration: unification gives every kind and route a schema.
+func schemasInCUE(api cue.Value) declaredSchemas {
+	out := declaredSchemas{kinds: map[string]bool{}, responses: map[string]bool{}}
+	addRoutes := func(version string, routes cue.Value) {
+		paths, _ := routes.Fields()
+		for paths != nil && paths.Next() {
+			methods, _ := paths.Value().Fields()
+			for methods != nil && methods.Next() {
+				route := methods.Value()
+				id, _ := route.LookupPath(cue.MakePath(cue.Str("operationId"))).String()
+				if route.LookupPath(cue.MakePath(cue.Str("response"))).Exists() || route.LookupPath(cue.MakePath(cue.Str("responseKind"))).Exists() {
+					out.responses[version+"/"+id] = true
+				}
+			}
+		}
+	}
 	versions, _ := api.LookupPath(cue.MakePath(cue.Str("versions"))).Fields()
 	for versions != nil && versions.Next() {
+		version := versions.Selector().Unquoted()
+		for _, scope := range []string{"namespaced", "cluster"} {
+			addRoutes(version, versions.Value().LookupPath(cue.MakePath(cue.Str("routes"), cue.Str(scope))))
+		}
 		kinds, _ := versions.Value().LookupPath(cue.MakePath(cue.Str("kinds"))).List()
 		for kinds.Next() {
 			name, _ := kinds.Value().LookupPath(cue.MakePath(cue.Str("kind"))).String()
 			if kinds.Value().LookupPath(cue.MakePath(cue.Str("schema"))).Exists() {
-				out[versions.Selector().Unquoted()+"/"+name] = true
+				out.kinds[version+"/"+name] = true
 			}
+			addRoutes(version, kinds.Value().LookupPath(cue.MakePath(cue.Str("routes"))))
 		}
 	}
 	return out
 }
 
-// loadGoTypes sets the schema of each kind that has none in CUE from its Go type.
-func (p *Parser) loadGoTypes(api *codegen.GroupDefinition, inCUE map[string]bool) error {
+// loadGoTypes sets the schema of each kind that has none in CUE from its Go type, and the types of
+// the routes that Go declares.
+func (p *Parser) loadGoTypes(api *codegen.GroupDefinition, inCUE declaredSchemas) error {
 	for _, version := range api.SortedVersions() {
 		if version.GoTypes == nil {
 			continue
@@ -49,26 +74,49 @@ func (p *Parser) loadGoTypes(api *codegen.GroupDefinition, inCUE map[string]bool
 			pkg = "./" + filepath.ToSlash(filepath.Join(p.GoGenPath, jennies.GetGeneratedGoTypePath(api.Group, version.Name)))
 			version.GoTypes = pkg
 		}
-		var names []string
+		request := codegen.GoTypesRequest{Package: pkg}
 		for _, kind := range version.Kinds {
 			// A data source's spec is defined by the SDK.
-			if kind.Kind != "DataSource" && !inCUE[version.Name+"/"+kind.Kind] {
-				names = append(names, kind.Kind)
+			if kind.Kind != "DataSource" && !inCUE.kinds[version.Name+"/"+kind.Kind] {
+				request.Kinds = append(request.Kinds, kind.Kind)
+			} else {
+				request.Generated = append(request.Generated, kind.Kind)
 			}
 		}
-		if len(names) == 0 {
-			return fmt.Errorf("version %s: goTypes is set and every kind has a schema in CUE: remove goTypes, or the schema of the kinds that Go declares", version.Name)
+		if err := api.EachRoute(func(name, _, _, _ string, route *codegen.CustomRoute) error {
+			if name == version.Name && route.OperationID != "" {
+				params, body, response := jennies.RouteTypeNames(route.OperationID)
+				request.Payloads = append(request.Payloads, params, body, response)
+			}
+			return nil
+		}); err != nil {
+			return err
 		}
 		if p.GoTypes == nil {
 			return fmt.Errorf("version %s: goTypes requires a Go type loader", version.Name)
 		}
-		loaded, err := p.GoTypes(pkg, names)
+		loaded, err := p.GoTypes(request)
 		if err != nil {
 			return fmt.Errorf("goTypes %s (%s/%s): %w", pkg, api.FullGroup, version.Name, err)
 		}
+		if loaded.Package == nil {
+			return fmt.Errorf("version %s: goTypes is set and every kind has a schema in CUE: remove goTypes, or the schema of the kinds that Go declares", version.Name)
+		}
+		version.GoPackage = loaded.Package
+		if err := api.EachRoute(func(name, scope, path, method string, route *codegen.CustomRoute) error {
+			if name != version.Name || route.OperationID == "" {
+				return nil
+			}
+			if err := routeFromGo(route, loaded, inCUE.responses[name+"/"+route.OperationID]); err != nil {
+				return fmt.Errorf("custom route %s %s of %s in version %s: %w", method, path, scope, name, err)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
 		for i := range version.Kinds {
 			kind := &version.Kinds[i]
-			t := loaded[kind.Kind]
+			t := loaded.Kinds[kind.Kind]
 			if t == nil {
 				continue
 			}
@@ -99,6 +147,69 @@ func (p *Parser) loadGoTypes(api *codegen.GroupDefinition, inCUE map[string]bool
 		}
 	}
 	return nil
+}
+
+// routeFromGo sets the types of a route that its version's Go package declares.
+func routeFromGo(route *codegen.CustomRoute, loaded *codegen.GoTypes, responseInCUE bool) error {
+	params, body, response := jennies.RouteTypeNames(route.OperationID)
+	route.Go = codegen.GoRoute{Params: loaded.Payloads[params], Body: loaded.Payloads[body], Response: loaded.Payloads[response]}
+	isQuery := func(p codegen.CustomRouteParam) bool { return p.In == codegen.CustomRouteParamInQuery }
+	switch {
+	case route.Go.Params != nil && slices.ContainsFunc(route.Request.Parameters, isQuery):
+		return fmt.Errorf("the Go type %s has the query parameters: remove them from request.parameters", params)
+	case route.Go.Body != nil && route.Request.Body.Exists():
+		return fmt.Errorf("the Go type %s is the request body: remove request.body", body)
+	case route.Go.Response != nil && responseInCUE:
+		return fmt.Errorf("the Go type %s is the response: remove response or responseKind", response)
+	case route.Go.Response != nil && route.ResponseMetadata != (codegen.CustomRouteResponseMetadata{}):
+		return fmt.Errorf("the Go type %s is the response: embed its metadata there, and remove responseMetadata", response)
+	case route.Go.Response == nil && !responseInCUE:
+		return fmt.Errorf("it has no response: declare the Go type %s in %s, or a response in CUE", response, loaded.Package.Path)
+	}
+	if route.Go.Params == nil {
+		return nil
+	}
+	query, err := queryFromGo(route.Go.Params, route.Response.Context())
+	if err != nil {
+		return fmt.Errorf("%s: %w", params, err)
+	}
+	route.Request.Parameters = slices.Concat(route.Request.Parameters, query)
+	return nil
+}
+
+// queryFromGo returns the fields of a Go struct as query parameters.
+func queryFromGo(t *codegen.GoPayload, ctx *cue.Context) ([]codegen.CustomRouteParam, error) {
+	if len(t.Embedded) > 0 {
+		return nil, fmt.Errorf("it embeds %s: declare each query parameter as a field", strings.Join(t.Embedded, ", "))
+	}
+	schema, _ := t.Schemas[t.Name].(map[string]any)
+	properties, _ := schema["properties"].(map[string]any)
+	required, _ := schema["required"].([]any)
+	var out []codegen.CustomRouteParam
+	for _, name := range slices.Sorted(maps.Keys(properties)) {
+		property := properties[name].(map[string]any)
+		value := property
+		if items, ok := property["items"].(map[string]any); ok {
+			value = items
+		}
+		if format := value["format"]; !kindIsScalar(value["type"]) || format == "date-time" || format == "byte" {
+			return nil, fmt.Errorf("field %s: a query parameter is a string, number or boolean, or a list of them", name)
+		}
+		w := cueWriter{}
+		if err := w.schema(property); err != nil {
+			return nil, fmt.Errorf("field %s: %w", name, err)
+		}
+		description, _ := property["description"].(string)
+		param := codegen.CustomRouteParam{
+			Name: name, In: codegen.CustomRouteParamInQuery, Description: description,
+			Required: new(slices.Contains(required, any(name))), Schema: ctx.CompileString(w.String()), GoSchema: property,
+		}
+		if err := param.Schema.Err(); err != nil {
+			return nil, fmt.Errorf("field %s: %w", name, err)
+		}
+		out = append(out, param)
+	}
+	return out, nil
 }
 
 // secureFromGo takes the kind's secure keys from its Go type. A map of secure values has no keys, so

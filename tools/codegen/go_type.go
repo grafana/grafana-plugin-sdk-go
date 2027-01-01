@@ -1,5 +1,45 @@
 package codegen
 
+// GoTypesRequest asks for the types that one local Go package declares.
+type GoTypesRequest struct {
+	// Package is its path from the module root, such as ./pkg/apis/widgets/v1.
+	Package string
+	// Kinds have to be declared there.
+	Kinds []string
+	// Generated are the other kinds of the version. The types can use the Go types that generate
+	// writes for them.
+	Generated []string
+	// Payloads are the type names of route parameters, bodies and responses. The package need not
+	// declare them.
+	Payloads []string
+}
+
+// GoTypes are the types found for a GoTypesRequest, by name. Payloads has only those the package
+// declares.
+type GoTypes struct {
+	Package  *GoPackage
+	Kinds    map[string]*GoType
+	Payloads map[string]*GoPayload
+}
+
+// GoRoute holds the Go types of a custom route. Each is nil when CUE declares it, or the route has none.
+type GoRoute struct {
+	Params, Body, Response *GoPayload
+}
+
+// GoPayload describes a Go struct that a route reads or returns.
+type GoPayload struct {
+	// Name is the name of its schema, which is its Go name without an alias.
+	Name string
+	// Schemas are the OpenAPI schemas of the type and of those it refers to, by name. The version's
+	// kinds are left out: they are described as the API returns them.
+	Schemas map[string]any
+	// Kinds are the kinds of the version that the schemas refer to.
+	Kinds []string
+	// Embedded are the Go structs whose fields the type has.
+	Embedded []string
+}
+
 // GoType describes a kind whose schema comes from Go types that the author wrote.
 type GoType struct {
 	// Package declares the type. The kinds of a package share it.
@@ -28,9 +68,9 @@ type GoPackage struct {
 	// Declared holds what the package declares outside the files generate writes: "Widget",
 	// "NewWidget" and "Widget.DeepCopy", for a type, a function and a method.
 	Declared map[string]bool
-	// Tagged are the struct types that the package's openapi-gen tags select, such as options and
-	// results that no kind uses.
-	Tagged []string
+	// Models are the package's struct types that GetOpenAPIDefinitions describes besides those of
+	// the kinds: what its routes use, and what its openapi-gen tags select.
+	Models []string
 	// Files returns the files that Kubernetes' generators write for the package, by name: the deep
 	// copy methods its author did not write, and with openAPI also GetOpenAPIDefinitions.
 	Files func(kinds []GoPackageKind, openAPI bool) (map[string][]byte, error)
@@ -78,10 +118,8 @@ func (t *GoType) Field(jsonName string) (GoTypeField, bool) {
 // GoPackageAt returns the package that declares the version's Go types when generate writes to the
 // same one, at an import path. Only then can generate add methods to the types.
 func (v Version) GoPackageAt(path string) *GoPackage {
-	for _, kind := range v.Kinds {
-		if kind.Go != nil && kind.Go.Package.Path == path {
-			return kind.Go.Package
-		}
+	if v.GoPackage != nil && v.GoPackage.Path == path {
+		return v.GoPackage
 	}
 	return nil
 }

@@ -591,6 +591,51 @@ The schemas come from Kubernetes' openapi-gen, so its rules apply:
 The keys of a `secure` field that is a struct become the kind's secure keys, so omit `secure` in CUE. If
 Go declares only the spec, or a map of secure values, list the keys in CUE.
 
+### Declare route types in Go
+
+In a version with `goTypes`, the types of a [custom route](#route-ownership) can come from Go too. CUE still
+declares the path, method and `operationId`, and `generate` looks in the package for these structs:
+
+| Go type | Holds |
+| --- | --- |
+| `<OperationId>RequestParams` | The query parameters, one for each field |
+| `<OperationId>RequestBody` | The JSON request body |
+| `<OperationId>Response` | The JSON response |
+
+```cue
+versions: v1: {
+    goTypes: true
+    routes: namespaced: "/search": GET: operationId: "findNotes"
+}
+```
+
+```go
+type FindNotesRequestParams struct {
+    // Text is what to look for.
+    Text  string `json:"text"`
+    Limit *int32 `json:"limit,omitempty"`
+}
+
+// FindNotesResponse names a type that other routes can share.
+type FindNotesResponse = NoteResults
+
+type NoteResults struct {
+    metav1.TypeMeta `json:",inline"`
+    Items           []Note `json:"items"`
+}
+```
+
+These are the names `generate` gives the types of a route written in CUE, so clients and servers stay
+the same when you move one. Use an alias for a type with another name or from another package, such as
+`metav1.Status`.
+
+Each of the three comes from Go or CUE, not both. A route in such a version needs a response in one
+of them. Header and cookie parameters stay in `request.parameters`. Query parameters are strings, numbers,
+booleans or lists of them, and one without `omitempty` is required.
+
+Each type is a named component of the version's OpenAPI. A kind that it holds, such as `Note`, is described as
+the API returns it. To write the handlers and routes in Go as well, use [`goRestful`](#generate-routes-from-go-restful).
+
 ### Move a kind from CUE to Go
 
 1. Copy its types from `<kind>_spec_gen.go` and `<kind>_status_gen.go` to a file of your own in the same
@@ -622,7 +667,7 @@ generated in that package, as `v1` is here.
 in the package's directory to get the schemas. The module must require `k8s.io/kube-openapi`, which the
 SDK does.
 
-See [the test app's note](../testapp/pkg/apis/testappapp/v1alpha1/widgetnote.go).
+See [the test app's note and route](../testapp/pkg/apis/testappapp/v1alpha1/widgetnote.go).
 
 ## Generate core apps
 
