@@ -51,7 +51,7 @@ func TestLoader(t *testing.T) {
 
 	for path, want := range map[string][]codegen.GoPathField{
 		"spec.url":        {{Name: "Spec"}, {Name: "URL", Pointer: true, Kind: "string"}},
-		"spec.owner":      {{Name: "Spec"}, {Name: "Owner", Kind: "string"}},
+		"spec.owner":      {{Name: "Spec"}, {Name: "Embedded"}, {Name: "Owner", Kind: "string"}},
 		".spec.parent.id": {{Name: "Spec"}, {Name: "Parent", Pointer: true}, {Name: "ID", Kind: "int"}},
 		"status.updated":  {{Name: "Status"}, {Name: "Updated", Kind: "time"}},
 	} {

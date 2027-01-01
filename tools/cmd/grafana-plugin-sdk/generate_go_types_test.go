@@ -447,7 +447,7 @@ func TestGenerateGoTypesFields(t *testing.T) {
 	const dir = "testdata/fields"
 	files, err := generateSample(t, `"thing.grafana.app": {
 		versions: v1: goTypes: true
-		kinds: Note: versions: v1: selectableFields: ["spec.owner"]
+		kinds: Note: versions: v1: selectableFields: ["spec.owner", "spec.team", "spec.source"]
 	}`, func(cfg *config.Config) {
 		cfg.Codegen.TsEnabled = false
 		cfg.Codegen.GoGenPath = dir
@@ -466,12 +466,19 @@ func main() {
 	if value, err := owner(note); err != nil || value != "" {
 		panic("a nil embedded pointer should yield an empty selector")
 	}
-	data := shared.Payload{Details: &shared.Details{Owner: "alice"}}
+	data := shared.Payload{Details: &shared.Details{Owner: "alice"}, Common: shared.Common{Team: "inner"}, Team: "outer"}
+	data.Source = "import"
 	if err := note.SetSpec(data); err != nil || note.GetSpec() != data {
 		panic("spec accessors did not round-trip Data")
 	}
 	if value, err := owner(note); err != nil || value != "alice" {
 		panic("wrong owner")
+	}
+	if value, err := v1.NoteKind().SelectableFields[1].FieldValueFunc(note); err != nil || value != "inner" {
+		panic("wrong team: " + value)
+	}
+	if value, err := v1.NoteKind().SelectableFields[2].FieldValueFunc(note); err != nil || value != "import" {
+		panic("wrong source: " + value)
 	}
 }
 `)

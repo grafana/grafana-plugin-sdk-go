@@ -2,6 +2,7 @@ package gotypes
 
 import (
 	"fmt"
+	"go/ast"
 	"maps"
 	"path"
 	"reflect"
@@ -268,7 +269,7 @@ func lookup(roots map[string]types.Member, p string) ([]codegen.GoPathField, err
 	return out, nil
 }
 
-// field returns the field and any embedded pointers that must be checked before reading it.
+// field finds a struct's field by its JSON name. It also returns the embedded structs that lead to it.
 func field(t *types.Type, name string) (types.Member, []codegen.GoPathField, bool) {
 	t = underlying(t)
 	if t.Kind == types.Pointer {
@@ -277,8 +278,10 @@ func field(t *types.Type, name string) (types.Member, []codegen.GoPathField, boo
 	for _, m := range t.Members {
 		if tag, _ := jsonTag(m); m.Embedded && tag == "" {
 			if found, embedded, ok := field(m.Type, name); ok {
-				if m.Type.Kind == types.Pointer {
-					embedded = append([]codegen.GoPathField{{Name: m.Name, Pointer: true}}, embedded...)
+				// The outer struct can have another field with the same Go name. Other packages cannot
+				// name an unexported struct, only the fields it promotes.
+				if pointer := m.Type.Kind == types.Pointer; pointer || ast.IsExported(m.Name) {
+					embedded = append([]codegen.GoPathField{{Name: m.Name, Pointer: pointer}}, embedded...)
 				}
 				return found, embedded, true
 			}
