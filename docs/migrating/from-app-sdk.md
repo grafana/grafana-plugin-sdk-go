@@ -344,7 +344,7 @@ options, such as `WithAppFunc` for v2 handlers, stay for you to move.
 ### Kinds declared in Go
 
 If an app keeps hand-written Go types beside a CUE copy of their schema, keep the Go types and delete
-the copy: name their package with `goTypes`, and omit the kinds' `schema`. See
+the copy: set `goTypes: true`, or the path of their package if `generate` writes to another, and omit the kinds' `schema`. See
 [Declare kinds in Go](../plugin-manifest.md#declare-kinds-in-go).
 
 ### Routes from go-restful

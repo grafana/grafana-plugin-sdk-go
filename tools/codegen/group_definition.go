@@ -53,8 +53,9 @@ type Version struct {
 	// GoRestful identifies the local package that declares services for this version.
 	GoRestful string `json:"goRestful,omitempty"`
 
-	// GoTypes identifies the local package that declares the kinds without a CUE schema.
-	GoTypes string `json:"goTypes,omitempty"`
+	// GoTypes is the local package that declares the kinds without a CUE schema, or true for the
+	// version's generated package. The parser replaces true with the package.
+	GoTypes any `json:"goTypes,omitempty"`
 
 	// InlineOpenAPI supplies version-relative paths and components in CUE.
 	InlineOpenAPI map[string]any `json:"openapi,omitempty"`

@@ -19,7 +19,9 @@ type Parser struct {
 	// GoRestful supplies OpenAPI for a local Go package. Parsing alone never runs Go code.
 	GoRestful func(pkg, group, version string) ([]byte, error)
 	// GoTypes reads kinds from a local Go package.
-	GoTypes           func(pkg string, kinds []string) (map[string]*codegen.GoType, error)
+	GoTypes func(pkg string, kinds []string) (map[string]*codegen.GoType, error)
+	// GoGenPath is the local directory generate writes Go packages to, which goTypes: true refers to.
+	GoGenPath         string
 	root              cue.Value
 	groupDef          cue.Value
 	pluginManifestDef cue.Value

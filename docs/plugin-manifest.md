@@ -538,13 +538,12 @@ when manifest output is disabled. The legacy AppManifest schema is kept separate
 ## Declare kinds in Go
 
 A kind's schema can come from Go types instead of CUE. The CUE manifest still declares the group, its
-versions and kinds, and everything else about them. Set `goTypes` on a version to the local package that
-declares the types. Put them where `generate` writes the version, `<goGenPath>/<group>/<version>`, so that
-it can add methods to them:
+versions and kinds, and everything else about them. Set `goTypes: true` on a version, and put the types in
+the package `generate` writes that version to, `<goGenPath>/<group>/<version>`:
 
 ```cue
 plugin: apis: "sample.ext.grafana.app": {
-    versions: v1: goTypes: "./pkg/apis/sample/v1"
+    versions: v1: goTypes: true
     kinds: {
         Note: versions: v1: selectableFields: ["spec.widget"]
         Widget: versions: v1: schema: spec: title: string
@@ -556,7 +555,7 @@ A kind with a `schema` keeps it, as `Widget` does. A kind without one is read fr
 move one kind at a time. For a kind whose spec holds any JSON object in such a version, declare
 `schema: spec: _`.
 
-Declare the spec, and a status if the kind has one:
+Declare the spec, and a status if the kind has one, in `pkg/apis/sample/v1`:
 
 ```go
 package v1
@@ -596,15 +595,24 @@ Go declares only the spec, or a map of secure values, list the keys in CUE.
 
 1. Copy its types from `<kind>_spec_gen.go` and `<kind>_status_gen.go` to a file of your own in the same
    package, such as `types.go`. You can rename the types they use, but not `<Kind>Spec` and `<Kind>Status`.
-2. Set `goTypes` on the version to that package, and delete the kind's `schema`.
+2. Set `goTypes: true` on the version, and delete the kind's `schema`.
 3. Run `generate`. It removes its own files with the kind's types.
 4. Compare the schemas in the manifest. The copied types do not carry CUE constraints such as enums, limits
    and defaults: add them as markers.
 
 ### Use types from another package
 
-The types can be in another package than the generated code, for example to serve two versions from
-the same types. The generated package then has aliases of them. Go cannot add methods to
+The types can be in another local package than the generated code, for example to serve two versions from
+the same types. Set `goTypes` to its path from the module root:
+
+```cue
+versions: {
+    v1: goTypes:       true
+    v2alpha1: goTypes: "./pkg/apis/sample/v1"
+}
+```
+
+The generated `v2alpha1` package then has aliases of them. Go cannot add methods to
 types of another package, so the methods must exist there: declare them, or have a version of the group
 generated in that package, as `v1` is here.
 

@@ -87,6 +87,7 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 		}
 		parser.GoRestful = goRestful
 		parser.GoTypes = goTypes
+		parser.GoGenPath = cfg.Codegen.GoGenPath
 		return parser, nil
 	}
 	files, err := generateWithServices(newParser, restfulgen.Loader(cmd.Context()), cfg, writeFile, cmd.ErrOrStderr())

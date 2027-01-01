@@ -150,6 +150,7 @@ func testAppParser(t *testing.T, c *cuekind.Cue) *cuekind.Parser {
 			To(func(*restful.Request, *restful.Response) {}).Returns(200, "Greeting", nil))
 		return restfulgen.OpenAPI(group, version, ws)
 	}
+	parser.GoGenPath = "testapp/pkg/apis"
 	// Load them here: callers change the working directory and PATH.
 	types, err := testAppGoTypes()
 	require.NoError(t, err)
@@ -381,6 +382,7 @@ func TestGenerateRetriesGoRestful(t *testing.T) {
 		}
 		parser.GoRestful = goRestful
 		parser.GoTypes = stubs.GoTypes
+		parser.GoGenPath = stubs.GoGenPath
 		return parser, nil
 	}
 	var log strings.Builder

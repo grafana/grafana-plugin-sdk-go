@@ -16,7 +16,7 @@ plugin: {
 		// app/instance
 		"testapp-app": {
 			preferredVersion: "v1"
-			versions: {v1: {}, v1alpha1: goTypes: "./testapp/pkg/apis/testappapp/v1alpha1"}
+			versions: {v1: {}, v1alpha1: goTypes: true}
 			kinds: {
 				Settings: {
 					resource:   "app"

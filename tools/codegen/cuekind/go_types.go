@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"cuelang.org/go/cue/literal"
 
 	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen"
+	"github.com/grafana/grafana-plugin-sdk-go/tools/v3/codegen/jennies"
 	sdkmanifest "github.com/grafana/grafana-plugin-sdk-go/v3/manifest"
 )
 
@@ -36,8 +38,16 @@ func kindsWithSchema(api cue.Value) map[string]bool {
 // loadGoTypes sets the schema of each kind that has none in CUE from its Go type.
 func (p *Parser) loadGoTypes(api *codegen.GroupDefinition, inCUE map[string]bool) error {
 	for _, version := range api.SortedVersions() {
-		if version.GoTypes == "" {
+		if version.GoTypes == nil {
 			continue
+		}
+		pkg, ok := version.GoTypes.(string)
+		if !ok {
+			if !filepath.IsLocal(p.GoGenPath) {
+				return fmt.Errorf("version %s: goTypes: true requires a codegen.goGenPath inside the module: set goTypes to the package's path", version.Name)
+			}
+			pkg = "./" + filepath.ToSlash(filepath.Join(p.GoGenPath, jennies.GetGeneratedGoTypePath(api.Group, version.Name)))
+			version.GoTypes = pkg
 		}
 		var names []string
 		for _, kind := range version.Kinds {
@@ -52,9 +62,9 @@ func (p *Parser) loadGoTypes(api *codegen.GroupDefinition, inCUE map[string]bool
 		if p.GoTypes == nil {
 			return fmt.Errorf("version %s: goTypes requires a Go type loader", version.Name)
 		}
-		loaded, err := p.GoTypes(version.GoTypes, names)
+		loaded, err := p.GoTypes(pkg, names)
 		if err != nil {
-			return fmt.Errorf("goTypes %s (%s/%s): %w", version.GoTypes, api.FullGroup, version.Name, err)
+			return fmt.Errorf("goTypes %s (%s/%s): %w", pkg, api.FullGroup, version.Name, err)
 		}
 		for i := range version.Kinds {
 			kind := &version.Kinds[i]

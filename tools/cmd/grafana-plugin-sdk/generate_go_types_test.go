@@ -38,6 +38,7 @@ func generateSample(t *testing.T, group string, change func(*config.Config)) (ma
 	if change != nil {
 		change(cfg)
 	}
+	parser.GoGenPath = cfg.Codegen.GoGenPath
 	files, err := generateKindsCue(parser, cfg)
 	out := make(map[string]string, len(files))
 	for _, f := range files {
@@ -75,6 +76,8 @@ func TestGenerateGoTypesErrors(t *testing.T) {
 		{"secure keys", `{versions: v1: goTypes: "./testdata/sample", kinds: Gadget: versions: v1: secure: [{key: "password"}]}`, "the Go field Secure has the secure keys: remove secure"},
 		{"selectable field", `{versions: v1: goTypes: "./testdata/sample", kinds: Gadget: versions: v1: selectableFields: ["spec.parent"]}`, "is not a string, bool, integer or time"},
 		{"search field", `{versions: v1: goTypes: "./testdata/sample", kinds: Gadget: versions: v1: searchFields: [{name: "x", path: "spec.missing", type: "string"}]}`, "spec.missing"},
+		{"no generated package", `{versions: v1: goTypes: true, kinds: Gadget: versions: v1: {}}`, "generated/sample/v1: no such file or directory"},
+		{"not true", `{versions: v1: goTypes: false, kinds: Gadget: versions: v1: {}}`, "versions.v1.goTypes"},
 		{"missing", `{versions: v1: goTypes: "./testdata/sample", kinds: Gizmo: versions: v1: {}}`, "declares neither Gizmo nor GizmoSpec"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -108,7 +111,7 @@ func TestGenerateBuiltIn(t *testing.T) {
 }
 
 const completeGroup = `"gadget.grafana.app": {
-	versions: v1: goTypes: "./testdata/complete/gadget/v1"
+	versions: v1: goTypes: true
 	kinds: {
 		Gadget: versions: v1: {}
 		Note: versions: v1: secure: [{key: "token"}]
