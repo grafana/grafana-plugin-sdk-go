@@ -70,7 +70,7 @@ pluginManifest: {
 
 		#Runnable: {
 			// The runnables target identifier
-			target: string & =~"^[a-z0-9]([-a-z0-9]{0,13}[a-z0-9])?$" & !="all" & !="none"
+			target: string & =~"^[a-z0-9]([-a-z0-9]{0,13}[a-z0-9])?$" & !~"^(all|none)$"
 
 			// Explain what the target does (if non obvious from the target name)
 			description?: string
