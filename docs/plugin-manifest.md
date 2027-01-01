@@ -624,13 +624,13 @@ SDK does.
 
 See [the test app's note](../testapp/pkg/apis/testappapp/v1alpha1/widgetnote.go).
 
-## Generate groups that Grafana serves
+## Generate core apps
 
-An API group that is part of Grafana has no plugin. Set `builtIn` and omit the plugin's `id` and
-`server`:
+A core app is an API group that is part of Grafana, so it has no plugin. Set `coreApp` and omit
+the plugin's `id` and `server`:
 
 ```cue
-config: codegen: builtIn: true
+config: codegen: coreApp: true
 plugin: apis: "playlist.grafana.app": {...}
 ```
 

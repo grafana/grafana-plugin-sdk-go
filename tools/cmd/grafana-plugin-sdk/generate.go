@@ -70,8 +70,8 @@ func generateCmdFunc(cmd *cobra.Command, _ []string) error {
 	}
 
 	if pluginDir != "" {
-		if cfg.Codegen.BuiltIn {
-			return fmt.Errorf("--%s does not apply to codegen.builtIn: Grafana's own API groups have no plugin.json", pluginDirFlag)
+		if cfg.Codegen.CoreApp {
+			return fmt.Errorf("--%s does not apply to codegen.coreApp: core apps have no plugin.json", pluginDirFlag)
 		}
 		if !cfg.Definitions.GenManifest {
 			return fmt.Errorf("--%s requires definitions.genManifest: true", pluginDirFlag)
@@ -161,9 +161,9 @@ func generateWithServices(newParser func(restfulLoader) (*cuekind.Parser, error)
 }
 
 func generationInputs(parser *cuekind.Parser, cfg *config.Config) ([]*codegen.GroupDefinition, []byte, error) {
-	if cfg.Codegen.BuiltIn {
+	if cfg.Codegen.CoreApp {
 		if cfg.Codegen.TypesOnly {
-			return nil, nil, fmt.Errorf("codegen.builtIn generates a Go manifest and codegen.typesOnly generates none: set one")
+			return nil, nil, fmt.Errorf("codegen.coreApp generates a Go manifest and codegen.typesOnly generates none: set one")
 		}
 		apis, err := parser.ParseTypes()
 		return apis, nil, err
@@ -233,7 +233,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 	// Resource
 	var resourceFiles codejen.Files
 	if cfg.Codegen.GoEnabled {
-		resourceFiles, err = cuekind.ResourceGenerator(goModule, goModGenPath, cfg.Codegen.BuiltIn).Generate(apis...)
+		resourceFiles, err = cuekind.ResourceGenerator(goModule, goModGenPath, cfg.Codegen.CoreApp).Generate(apis...)
 		if err != nil {
 			return nil, err
 		}
@@ -266,7 +266,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 		}
 		goManifestFiles = apiFiles
 
-		if !cfg.Codegen.BuiltIn {
+		if !cfg.Codegen.CoreApp {
 			pluginFiles, err := generatePluginManifestGo(parser, cfg, raw, len(apis) > 1)
 			if err != nil {
 				return nil, err
@@ -308,7 +308,7 @@ func generateTypeScript(apis []*codegen.GroupDefinition, cfg *config.Config) (co
 }
 
 func appendPluginManifestFiles(allFiles codejen.Files, raw []byte, cfg *config.Config) (codejen.Files, error) {
-	if !cfg.Definitions.GenManifest || cfg.Codegen.BuiltIn {
+	if !cfg.Definitions.GenManifest || cfg.Codegen.CoreApp {
 		return allFiles, nil
 	}
 

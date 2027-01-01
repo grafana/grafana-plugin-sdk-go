@@ -32,7 +32,7 @@ func generateSample(t *testing.T, group string, change func(*config.Config)) (ma
 	require.NoError(t, err)
 	parser.GoTypes = gotypes.Loader(t.Context())
 	cfg := testConfig(true)
-	cfg.Codegen.BuiltIn = true
+	cfg.Codegen.CoreApp = true
 	cfg.Codegen.GoModule = sampleModule
 	cfg.Codegen.GoModGenPath, cfg.Codegen.GoGenPath = "", "generated"
 	if change != nil {
@@ -91,9 +91,9 @@ func TestGenerateGoTypesErrors(t *testing.T) {
 	}
 }
 
-// TestGenerateBuiltIn covers a group that Grafana serves: it has no plugin ID or server, and gets a
+// TestGenerateCoreApp covers a group that Grafana serves: it has no plugin ID or server, and gets a
 // Go manifest with schemas and no plugin.api.json.
-func TestGenerateBuiltIn(t *testing.T) {
+func TestGenerateCoreApp(t *testing.T) {
 	const group = `"sample.grafana.app": {versions: v1: {}, kinds: Widget: versions: v1: schema: spec: title: string}`
 	files, err := generateSample(t, group, func(cfg *config.Config) { cfg.Codegen.TsEnabled = false })
 	require.NoError(t, err)
@@ -106,7 +106,7 @@ func TestGenerateBuiltIn(t *testing.T) {
 
 	_, err = generateSample(t, group, func(cfg *config.Config) { cfg.Codegen.TypesOnly = true })
 	require.ErrorContains(t, err, "set one")
-	_, err = generateSample(t, group, func(cfg *config.Config) { cfg.Codegen.BuiltIn = false })
+	_, err = generateSample(t, group, func(cfg *config.Config) { cfg.Codegen.CoreApp = false })
 	require.Error(t, err, "a plugin needs an ID")
 }
 
@@ -217,7 +217,7 @@ func TestGenerateGoTypesComplete(t *testing.T) {
 	// Only Grafana's own groups get the function, and only when it covers every kind.
 	files, err = generateSample(t, completeGroup, func(cfg *config.Config) {
 		beside(cfg)
-		cfg.Codegen.BuiltIn, cfg.Codegen.TypesOnly, cfg.Definitions.GenManifest = false, true, false
+		cfg.Codegen.CoreApp, cfg.Codegen.TypesOnly, cfg.Definitions.GenManifest = false, true, false
 	})
 	require.NoError(t, err)
 	require.Contains(t, files, dir+"/gadget/v1/deepcopy_gen.go")

@@ -37,9 +37,9 @@ _kubeObjectMetadata: {
 #CodegenConfig: {
 	// Generate resource types only, without a deployable manifest or ownership checks.
 	typesOnly: bool | *false
-	// Generate an API group that Grafana itself serves. The plugin root needs no ID or server, and
+	// Generate a core app: an API group that is part of Grafana. The plugin root needs no ID or server, and
 	// generate writes the group's Go manifest in place of plugin.api.json.
-	builtIn: bool | *false
+	coreApp: bool | *false
 	// Whether to generate go code.
 	// Set this to false for frontend-only apps which have no go module: when false, no go files
 	// are generated. A goRestful provider still requires a Go module and the Go toolchain.
