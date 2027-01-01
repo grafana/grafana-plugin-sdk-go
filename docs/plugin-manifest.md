@@ -626,8 +626,7 @@ type NoteResults struct {
 ```
 
 These are the names `generate` gives the types of a route written in CUE, so clients and servers stay
-the same when you move one. Use an alias for a type with another name or from another package, such as
-`metav1.Status`.
+the same when you move one. Use an alias for a type with another name or from another package.
 
 Each of the three comes from Go or CUE, not both. A route in such a version needs a response in one
 of them. Header and cookie parameters stay in `request.parameters`. Query parameters are strings, numbers,
@@ -635,6 +634,35 @@ booleans or lists of them, and one without `omitempty` is required.
 
 Each type is a named component of the version's OpenAPI. A kind that it holds, such as `Note`, is described as
 the API returns it. To write the handlers and routes in Go as well, use [`goRestful`](#generate-routes-from-go-restful).
+
+#### Return a Kubernetes Status
+
+To return `metav1.Status` instead of a type of your own, declare the route without a `response` and alias
+the type:
+
+```cue
+routes: namespaced: "/archive": POST: operationId: "archiveNotes"
+```
+
+```go
+type ArchiveNotesResponse = metav1.Status
+```
+
+The server method and the client then use `*metav1.Status`:
+
+```go
+func (s *server) ArchiveNotes(ctx context.Context, namespace string, req v1.ArchiveNotesRequest) (*metav1.Status, error) {
+    return &metav1.Status{
+        TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Status"},
+        Status:   metav1.StatusSuccess,
+        Message:  "archived 3 notes",
+    }, nil
+}
+```
+
+Set `TypeMeta` yourself. A status returned this way is sent as HTTP 200, whatever its `Code`. To report a
+failure, return an error such as `apierrors.NewNotFound(...)`: every route sends it as a `Status` with its
+HTTP code, so a route needs no alias for that.
 
 ### Move a kind from CUE to Go
 
