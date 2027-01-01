@@ -1,0 +1,912 @@
+{
+  "PluginManifestAccess": {
+    "type": "object",
+    "properties": {
+      "kinds": {
+        "description": "Granted to the plugin itself and delegated on caller tokens.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestKindPermission"
+        }
+      },
+      "delegated": {
+        "description": "Delegated on caller tokens only.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestKindPermission"
+        }
+      },
+      "permissions": {
+        "description": "Temporary legacy IAM action/scope grants.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestPermission"
+        }
+      }
+    }
+  },
+  "PluginManifestAdditionalPrinterColumn": {
+    "type": "object",
+    "required": [
+      "name",
+      "type",
+      "jsonPath"
+    ],
+    "properties": {
+      "name": {
+        "description": "name is a human readable name for the column.",
+        "type": "string"
+      },
+      "type": {
+        "description": "type is the OpenAPI type of the column, such as string, integer, number, boolean or date.",
+        "type": "string"
+      },
+      "format": {
+        "description": "format is an optional OpenAPI format for the column. The name format marks the\ncolumn that holds the object's name.",
+        "type": "string"
+      },
+      "description": {
+        "description": "description is a human readable description of the column.",
+        "type": "string"
+      },
+      "priority": {
+        "description": "priority orders columns by importance: lower is more important. Columns that can be\nleft out when space is limited have a priority greater than 0.",
+        "type": "integer",
+        "format": "int32"
+      },
+      "jsonPath": {
+        "description": "jsonPath is a simple JSON path, with array notation, evaluated against each object\nto produce the column's value.",
+        "type": "string"
+      }
+    }
+  },
+  "PluginManifestAdmissionHook": {
+    "type": "object",
+    "required": [
+      "operations"
+    ],
+    "properties": {
+      "operations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestAdmissionOperation"
+        }
+      },
+      "default": {
+        "$ref": "#/components/schemas/PluginManifestHookHandler"
+      },
+      "versions": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/components/schemas/PluginManifestHookHandler"
+        }
+      }
+    }
+  },
+  "PluginManifestAdmissionOperation": {
+    "type": "string",
+    "enum": [
+      "CREATE",
+      "UPDATE",
+      "DELETE",
+      "CONNECT",
+      "*"
+    ]
+  },
+  "PluginManifestClusterScopedKind": {
+    "type": "object",
+    "required": [
+      "userReadable"
+    ],
+    "properties": {
+      "userReadable": {
+        "description": "Allow end users to get and list this cluster-scoped kind.",
+        "type": "boolean",
+        "default": false
+      }
+    }
+  },
+  "PluginManifestEmbed": {
+    "description": "Kinds with a custom embedding builder omit this section.",
+    "type": "object",
+    "required": [
+      "fields"
+    ],
+    "properties": {
+      "fields": {
+        "description": "fields supplies inputs, in declaration order, used only to generate the text to be embedded.\nDeclaring an embedding field does not enable filtering embeddings by that field.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestEmbedField"
+        }
+      }
+    }
+  },
+  "PluginManifestEmbedField": {
+    "type": "object",
+    "required": [
+      "name",
+      "path"
+    ],
+    "properties": {
+      "name": {
+        "description": "name labels this input in the embedding document.",
+        "type": "string"
+      },
+      "path": {
+        "description": "path supplies a string or string array from the resource, using the same\ndot-separated paths and [*] projections as searchFields.",
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "PluginManifestGroupDefinition": {
+    "description": "GroupDefinition describes one group in a PluginManifest.",
+    "type": "object",
+    "required": [
+      "group",
+      "versions"
+    ],
+    "properties": {
+      "group": {
+        "type": "string"
+      },
+      "versions": {
+        "description": "Versions is the list of versions for this manifest, in order.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestVersionDefinition"
+        }
+      },
+      "kinds": {
+        "description": "Kind definitions keyed by kind name.",
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/components/schemas/PluginManifestKindDefinition"
+        }
+      },
+      "preferredVersion": {
+        "description": "PreferredVersion is the preferred version for API use. If empty, it will use the latest from versions.",
+        "type": "string"
+      }
+    }
+  },
+  "PluginManifestHealth": {
+    "type": "object",
+    "properties": {
+      "details": {
+        "$ref": "#/components/schemas/PluginManifestRawSchema"
+      }
+    }
+  },
+  "PluginManifestHookHandler": {
+    "type": "object",
+    "required": [
+      "engine"
+    ],
+    "properties": {
+      "engine": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "script": {
+        "type": "string"
+      },
+      "field": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      }
+    }
+  },
+  "PluginManifestKindCapabilities": {
+    "description": "KindCapabilities applies to every version of this kind.",
+    "type": "object",
+    "properties": {
+      "embed": {
+        "$ref": "#/components/schemas/PluginManifestResourceEmbed"
+      },
+      "storage": {
+        "$ref": "#/components/schemas/PluginManifestStorage"
+      },
+      "search": {
+        "$ref": "#/components/schemas/PluginManifestSearch"
+      },
+      "provisioning": {
+        "$ref": "#/components/schemas/PluginManifestProvisioning"
+      },
+      "ui": {
+        "$ref": "#/components/schemas/PluginManifestUI"
+      }
+    }
+  },
+  "PluginManifestKindDefinition": {
+    "description": "Shared properties, hooks and version-specific definitions of a kind.",
+    "type": "object",
+    "required": [
+      "resource",
+      "versions"
+    ],
+    "properties": {
+      "resource": {
+        "type": "string"
+      },
+      "plural": {
+        "description": "Deprecated: emitted temporarily for older PluginManifest readers. Ignored on input.",
+        "type": "string"
+      },
+      "clusterScoped": {
+        "$ref": "#/components/schemas/PluginManifestClusterScopedKind"
+      },
+      "folderScoped": {
+        "description": "folderScoped controls whether resources of this kind are scoped to folders.\nIt defaults to true for namespaced kinds. Cluster-scoped kinds cannot enable it.",
+        "type": "boolean",
+        "default": true
+      },
+      "versions": {
+        "description": "Schemas and field mappings keyed by concrete API version.",
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/components/schemas/PluginManifestVersionedKindDefinition"
+        }
+      },
+      "capabilities": {
+        "$ref": "#/components/schemas/PluginManifestKindCapabilities"
+      },
+      "hooks": {
+        "$ref": "#/components/schemas/PluginManifestKindHooks"
+      },
+      "fixedNames": {
+        "description": "fixedNames are names of objects of this kind that are never stored: the app\nanswers requests for them itself. A route at exactly <resource>/<name> is\nallowed for each.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "namingStrategy": {
+        "$ref": "#/components/schemas/PluginManifestNamingStrategy"
+      }
+    }
+  },
+  "PluginManifestKindHooks": {
+    "type": "object",
+    "properties": {
+      "mutation": {
+        "$ref": "#/components/schemas/PluginManifestAdmissionHook"
+      },
+      "validation": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestAdmissionHook"
+        }
+      },
+      "conversions": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestObjectConversion"
+        }
+      }
+    }
+  },
+  "PluginManifestKindPermission": {
+    "type": "object",
+    "required": [
+      "group",
+      "resource"
+    ],
+    "properties": {
+      "group": {
+        "type": "string"
+      },
+      "resource": {
+        "type": "string"
+      },
+      "actions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "PluginManifestNamingStrategy": {
+    "description": "#NamingStrategy declares what the name of an object of a kind means.",
+    "type": "object",
+    "required": [
+      "mode",
+      "owner"
+    ],
+    "properties": {
+      "mode": {
+        "description": "mode is the strategy: \"owner\" names objects for their owner (user-<id>, team-<id> or namespace).",
+        "type": "string",
+        "enum": [
+          "owner"
+        ]
+      },
+      "owner": {
+        "$ref": "#/components/schemas/PluginManifestOwnerNamingStrategy"
+      }
+    }
+  },
+  "PluginManifestObjectConversion": {
+    "description": "A plugin rule without source and target is the default for this kind.",
+    "type": "object",
+    "required": [
+      "engine"
+    ],
+    "properties": {
+      "source": {
+        "type": "string"
+      },
+      "target": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "engine": {
+        "type": "string"
+      },
+      "script": {
+        "type": "string"
+      }
+    }
+  },
+  "PluginManifestOpenAPIComponents": {
+    "type": "object",
+    "properties": {
+      "schemas": {
+        "type": "object"
+      },
+      "responses": {
+        "type": "object"
+      },
+      "examples": {
+        "type": "object"
+      }
+    }
+  },
+  "PluginManifestOwnerNamingStrategy": {
+    "type": "object",
+    "required": [
+      "owners"
+    ],
+    "properties": {
+      "owners": {
+        "description": "owners are the kinds of owner a name can have.",
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "user",
+            "team",
+            "namespace"
+          ]
+        }
+      },
+      "allowOrgAdmin": {
+        "description": "allowOrgAdmin lets an org admin do anything to the kind, whoever owns the object.",
+        "type": "boolean"
+      }
+    }
+  },
+  "PluginManifestPermission": {
+    "type": "object",
+    "required": [
+      "action",
+      "scope"
+    ],
+    "properties": {
+      "action": {
+        "type": "string"
+      },
+      "scope": {
+        "type": "string"
+      }
+    }
+  },
+  "PluginManifestProvisioning": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "description": "enabled declares whether provisioning manages resources of this kind.",
+        "type": "boolean",
+        "default": true
+      }
+    }
+  },
+  "PluginManifestQuery": {
+    "type": "object",
+    "properties": {
+      "queryTypes": {
+        "description": "Validation for query types",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestQueryType"
+        }
+      },
+      "examples": {
+        "description": "Example queries",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestQueryExample"
+        }
+      }
+    }
+  },
+  "PluginManifestQueryDiscriminator": {
+    "type": "object",
+    "required": [
+      "field",
+      "value"
+    ],
+    "properties": {
+      "field": {
+        "description": "Typically \"queryType\", but it can be anything in the request",
+        "type": "string",
+        "minLength": 1
+      },
+      "value": {
+        "type": "string"
+      }
+    }
+  },
+  "PluginManifestQueryExample": {
+    "type": "object",
+    "required": [
+      "name",
+      "saveModel"
+    ],
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": {
+        "type": "string"
+      },
+      "queryType": {
+        "type": "string"
+      },
+      "saveModel": {
+        "description": "A query as saved in a dashboard.",
+        "type": "object"
+      }
+    }
+  },
+  "PluginManifestQueryType": {
+    "type": "object",
+    "required": [
+      "name",
+      "schema"
+    ],
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": {
+        "type": "string"
+      },
+      "discriminators": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestQueryDiscriminator"
+        }
+      },
+      "schema": {
+        "$ref": "#/components/schemas/PluginManifestRawSchema"
+      }
+    }
+  },
+  "PluginManifestRawSchema": {
+    "type": "object"
+  },
+  "PluginManifestResourceEmbed": {
+    "type": "object",
+    "required": [
+      "reembedVersion"
+    ],
+    "properties": {
+      "reembedVersion": {
+        "description": "reembedVersion is a manual revision for requesting re-embedding of existing resources, shared by all API versions.\nIncrease it when a backfill is needed; changing the declared inputs does not require a bump by itself.",
+        "type": "integer",
+        "minimum": 0,
+        "exclusiveMinimum": true
+      }
+    }
+  },
+  "PluginManifestRole": {
+    "type": "object",
+    "required": [
+      "title",
+      "description"
+    ],
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "kinds": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestRoleKind"
+        }
+      }
+    }
+  },
+  "PluginManifestRoleBindings": {
+    "type": "object",
+    "properties": {
+      "viewer": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "editor": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "admin": {
+        "description": "TODO: Consider additional binding groups when host support is defined.",
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "PluginManifestRoleKind": {
+    "description": "Generation resolves optional groups in source CUE. Output groups are explicit.\nThese grants apply across all versions; version is not part of access policy.",
+    "type": "object",
+    "required": [
+      "group",
+      "kind"
+    ],
+    "properties": {
+      "group": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string"
+      },
+      "verbs": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "permissionSet": {
+        "type": "string"
+      }
+    }
+  },
+  "PluginManifestRoles": {
+    "type": "object",
+    "properties": {
+      "declare": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/components/schemas/PluginManifestRole"
+        }
+      },
+      "bindings": {
+        "$ref": "#/components/schemas/PluginManifestRoleBindings"
+      }
+    }
+  },
+  "PluginManifestRunnable": {
+    "type": "object",
+    "required": [
+      "target"
+    ],
+    "properties": {
+      "target": {
+        "description": "The runnables target identifier",
+        "type": "string",
+        "allOf": [
+          {
+            "pattern": "^[a-z0-9]([-a-z0-9]{0,13}[a-z0-9])?$"
+          },
+          {
+            "not": {
+              "pattern": "^(all|none)$"
+            }
+          }
+        ]
+      },
+      "description": {
+        "description": "Explain what the target does (if non obvious from the target name)\n\n\nTODO, this could have permissions declared that are different than the server required permissions",
+        "type": "string"
+      }
+    }
+  },
+  "PluginManifestSearch": {
+    "description": "#Search declares which search endpoints are served for a kind.",
+    "type": "object",
+    "properties": {
+      "endpoint": {
+        "description": "endpoint declares whether the kind serves the /search endpoint.",
+        "type": "boolean",
+        "default": true
+      },
+      "trash": {
+        "description": "trash declares whether the kind serves the /trash endpoint,\nwhich lists deleted resources of the kind.",
+        "type": "boolean",
+        "default": true
+      },
+      "hybrid": {
+        "description": "hybrid declares whether the kind serves the /search/hybrid endpoint.",
+        "type": "boolean",
+        "default": false
+      },
+      "global": {
+        "description": "global declares whether the kind is included in the namespace-wide search index.",
+        "type": "boolean",
+        "default": false
+      }
+    }
+  },
+  "PluginManifestSearchField": {
+    "description": "#SearchField describes a field exposed for search indexing and querying.\nThe type and capabilities values, and which capabilities are valid on which\ntype, are defined by the searchfields package\n(github.com/grafana/grafana-plugin-sdk-go/v3/searchfields), the shared source of\ntruth for both the SDK codegen validator and the runtime search backend.",
+    "type": "object",
+    "required": [
+      "name",
+      "type",
+      "capabilities"
+    ],
+    "properties": {
+      "name": {
+        "description": "name is the field name as it appears in search documents and queries.",
+        "type": "string"
+      },
+      "path": {
+        "description": "path is the JSON path within the resource that supplies this field's value\n(for example \"spec.email\"). When omitted, the field is populated by a custom\ndocument builder rather than read directly from the resource.",
+        "type": "string"
+      },
+      "type": {
+        "description": "type is the value type of the field.",
+        "type": "string",
+        "enum": [
+          "string",
+          "int64",
+          "double",
+          "boolean",
+          "date"
+        ]
+      },
+      "array": {
+        "description": "array indicates that the field holds a list of values of the given type.",
+        "type": "boolean",
+        "default": false
+      },
+      "capabilities": {
+        "description": "capabilities lists what the field can be used for at query time, such as\nfiltering, full-text search, sorting, or faceting.",
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "filter",
+            "text",
+            "partial",
+            "sort",
+            "facet",
+            "retrieve",
+            "unranked"
+          ]
+        }
+      },
+      "emitZeroIfAbsent": {
+        "description": "emitZeroIfAbsent indexes the type's zero value when path resolves to nothing,\nso sort and range queries see every document. Without it, a document missing\nthe path omits the field entirely.",
+        "type": "boolean",
+        "default": false
+      },
+      "description": {
+        "description": "description is a human readable description of the field.",
+        "type": "string"
+      }
+    }
+  },
+  "PluginManifestSecureValue": {
+    "type": "object",
+    "required": [
+      "key"
+    ],
+    "properties": {
+      "key": {
+        "description": "Key used in the secure value map\n\"*\" indicates that any key will be accepted",
+        "type": "string",
+        "minLength": 1
+      },
+      "description": {
+        "description": "Description explains how the secure value is used and where it should come from.\nthis text will be exposed in the openapi schema",
+        "type": "string"
+      }
+    }
+  },
+  "PluginManifestSpec": {
+    "type": "object",
+    "required": [
+      "id",
+      "apis",
+      "server"
+    ],
+    "properties": {
+      "id": {
+        "description": "ID identifies the plugin and its settings API group: at most 63 characters, ending in -app\nor -datasource. An app's ID names its settings group, so it has no dots.",
+        "type": "string",
+        "allOf": [
+          {
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+            "maxLength": 63
+          },
+          {
+            "pattern": "^([-a-z0-9]+-app|.+-datasource)$"
+          }
+        ]
+      },
+      "title": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "version": {
+        "type": "string"
+      },
+      "apis": {
+        "description": "APIs declares the plugin ID group, its .datasource.grafana.app group, and groups ending in .ext.grafana.app.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestGroupDefinition"
+        }
+      },
+      "server": {
+        "description": "Server declares that this plugin serves handlers over gRPC.",
+        "type": "boolean"
+      },
+      "runnable": {
+        "description": "Named background tasks available for target selection.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestRunnable"
+        }
+      },
+      "roles": {
+        "$ref": "#/components/schemas/PluginManifestRoles"
+      },
+      "access": {
+        "$ref": "#/components/schemas/PluginManifestAccess"
+      }
+    }
+  },
+  "PluginManifestStorage": {
+    "type": "object",
+    "properties": {
+      "listKeys": {
+        "description": "listKeys controls whether generic list-keys endpoints are served. Omission defaults to enabled.",
+        "type": "boolean"
+      }
+    }
+  },
+  "PluginManifestUI": {
+    "type": "object",
+    "properties": {
+      "icon": {
+        "description": "icon is the name of a Grafana UI icon for the kind.",
+        "type": "string"
+      },
+      "route": {
+        "description": "route is the path of the page of one resource, such as \"/a/my-app/widgets/{name}\".\nUser interfaces replace {name} with the name of the resource.",
+        "type": "string"
+      },
+      "createRoute": {
+        "description": "createRoute is the path of the page that creates a resource of the kind, such as \"/a/my-app/widgets/new\".",
+        "type": "string"
+      },
+      "label": {
+        "description": "label is the English name of the kind as it reads inside a sentence, such as \"widget\".\nWithout it, user interfaces use kind.",
+        "type": "string"
+      },
+      "labelPlural": {
+        "description": "labelPlural is the plural of label, such as \"widgets\".",
+        "type": "string"
+      }
+    }
+  },
+  "PluginManifestVersionDefinition": {
+    "type": "object",
+    "required": [
+      "name"
+    ],
+    "properties": {
+      "name": {
+        "description": "Name is the version name string, such as \"v1\" or \"v1alpha1\"",
+        "type": "string",
+        "pattern": "^v(0|[1-9][0-9]*)((alpha|beta)(0|[1-9][0-9]*))?$"
+      },
+      "rewrite": {
+        "description": "Rewrite declares an identical version. Runtime rewriting is not yet supported.",
+        "type": "string"
+      },
+      "served": {
+        "description": "Served dictates whether this version is served by the API server.\nA version cannot be removed from a manifest until it is no longer served.",
+        "type": "boolean",
+        "default": true
+      },
+      "openapi": {
+        "$ref": "#/components/schemas/PluginManifestVersionOpenAPI"
+      }
+    }
+  },
+  "PluginManifestVersionOpenAPI": {
+    "type": "object",
+    "required": [
+      "paths"
+    ],
+    "properties": {
+      "paths": {
+        "description": "The path values are relative to the version root (eg, they do NOT include /apis/{group}/{version})",
+        "type": "object"
+      },
+      "components": {
+        "$ref": "#/components/schemas/PluginManifestOpenAPIComponents"
+      }
+    }
+  },
+  "PluginManifestVersionedKindDefinition": {
+    "type": "object",
+    "properties": {
+      "selectableFields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "additionalPrinterColumns": {
+        "description": "additionalPrinterColumns are the columns Grafana's API server shows when it\nlists objects of this kind as a table, as for kubectl get.",
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestAdditionalPrinterColumn"
+        }
+      },
+      "searchFields": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestSearchField"
+        }
+      },
+      "embed": {
+        "$ref": "#/components/schemas/PluginManifestEmbed"
+      },
+      "schemas": {
+        "$ref": "#/components/schemas/PluginManifestRawSchema"
+      },
+      "health": {
+        "$ref": "#/components/schemas/PluginManifestHealth"
+      },
+      "query": {
+        "$ref": "#/components/schemas/PluginManifestQuery"
+      },
+      "secure": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PluginManifestSecureValue"
+        }
+      },
+      "routes": {
+        "description": "Routes is a map of subresource route path to spec3.PathProps description of the route.\nCurrently the spec3.PathProps is not explicitly typed, but typing will be enfoced in the future.\nInvalid payloads will not be parsed correctly and may cause undefined behavior.",
+        "type": "object"
+      }
+    }
+  }
+}

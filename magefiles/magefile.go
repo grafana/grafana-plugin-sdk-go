@@ -20,7 +20,8 @@ func Build() error {
 
 // Kinds regenerates the code for the kinds in this repository: it runs the codegen CLI in tools/
 // on kinds/ and testapp/kinds/. It also writes the test app's plugin.api.json,
-// Go manifest and configuration type. Each source declares its outputs.
+// Go manifest and configuration type. Each source declares its outputs. Last, it writes the OpenAPI
+// schemas of the types in apis/.
 func Kinds() error {
 	if err := sh.RunV("go", "-C", "tools", "run", "./internal/cmd/genquery"); err != nil {
 		return err
@@ -42,7 +43,8 @@ func Kinds() error {
 			return err
 		}
 	}
-	return nil
+	// After the kinds: the discovery types hold Go types generated from them.
+	return sh.RunV("go", "-C", "tools", "run", "./internal/cmd/gensdkschemas")
 }
 
 // Protobuf protobuf related commands.

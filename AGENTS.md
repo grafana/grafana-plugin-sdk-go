@@ -41,7 +41,8 @@ A test that runs the go command on a module of its own sets `GOWORK=off`.
 - `data`, `logging`, `metrics`, `auth`, `buildinfo`, `env`: core packages.
 - `data/arrow`, `featureflags`: opt-in packages (see below).
 - `openapi`: OpenAPI conversion for build tools and the Grafana server.
-- `kinds/`: CUE sources for the kinds the SDK owns. `apis/`: code generated from them.
+- `kinds/`: CUE sources for the kinds the SDK owns. `apis/`: code generated from them, and
+  the hand-written types of Grafana's discovery API (`apis/discovery`).
 - `proto/`: protobuf sources. `genproto/v3/plugin`: generated Go code.
 - `testapp/`: a backend-only app that uses each feature once, with its own kinds and generated
   code (`testapp/pkg/apis`). Run it from `testapp/` with `go -C ../tools run ./cmd/grafana-plugin-sdk dev --run ./pkg`, which
@@ -111,6 +112,11 @@ regenerate:
 - Kinds: edit `kinds/*.cue` or `testapp/kinds/*.cue`, then `mage kinds`. It builds the CLI from
   `tools/` and runs `generate` from the repository root on each, writing `apis/` (see
   `kinds/config.cue`) and `testapp/pkg/apis/` (see `testapp/kinds/config.cue`).
+- OpenAPI schemas of `apis/`: `mage kinds` writes the manifest's from `kinds/*.cue`
+  (`apis/apps/v1alpha1/openapi_gen.json`), and the discovery API's from the Go types in
+  `apis/discovery/v1alpha2/types.go` (`openapi_gen.go` beside it). In those types, mark each field
+  that can be missing with `+optional`. Tests in `tools/internal/cmd/gensdkschemas` fail when either
+  file is out of date.
 
 ## Writing
 
