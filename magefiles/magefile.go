@@ -44,7 +44,7 @@ func Kinds() error {
 		}
 	}
 	// After the kinds: the discovery types hold Go types generated from them.
-	return sh.RunV("go", "-C", "tools", "run", "./internal/cmd/genopenapi")
+	return sh.RunV("go", "-C", "tools", "run", "./internal/cmd/gensdkschemas")
 }
 
 // Protobuf protobuf related commands.

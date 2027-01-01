@@ -115,7 +115,7 @@ regenerate:
 - OpenAPI schemas of `apis/`: `mage kinds` writes the manifest's from `kinds/*.cue`
   (`apis/apps/v1alpha1/openapi_gen.json`), and the discovery API's from the Go types in
   `apis/discovery/v1alpha2/types.go` (`openapi_gen.go` beside it). In those types, mark each field
-  that can be missing with `+optional`. Tests in `tools/internal/cmd/genopenapi` fail when either
+  that can be missing with `+optional`. Tests in `tools/internal/cmd/gensdkschemas` fail when either
   file is out of date.
 
 ## Writing
