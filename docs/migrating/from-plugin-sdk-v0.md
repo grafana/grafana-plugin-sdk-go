@@ -88,9 +88,11 @@ The other changes follow from that and from multi-tenant serving:
 | App that also uses grafana-app-sdk | Ready. Follow [From grafana-app-sdk](from-app-sdk.md), and move the v2 handlers as below. |
 | Datasource | Set `Handlers.QueryChunkedData` and `Handlers.CheckHealth` to handlers on the generated types. Streams have no v3 service yet, so a data source that uses them is blocked: report the dependency. |
 
-Grafana must also call the v3 services. It forwards app `resources` calls to `CallRoute` only
-with [grafana#140081](https://github.com/grafana/grafana/pull/140081), and does not call v3
-`CheckHealth` yet, so a ported app's health check reports "not implemented". It does not call
+Grafana must also call the v3 services. A Grafana version that supports them forwards an app's
+`resources` calls to `CallRoute` and its health check to `CheckHealth` when the plugin is published
+with a `plugin.api.json`. It calls the v2 services instead when the plugin does not serve the v3
+one, and it validates the settings `spec` against the schema the plugin declares. Earlier versions
+call only the v2 services, so a ported app's health check reports "not implemented". Grafana does not call
 `QueryChunkedData` for data sources yet (see [the plan](../specs/v3-plan.md#datasource-queries)).
 
 ## Apps: move the v2 handlers
@@ -107,8 +109,8 @@ v3 has no adapter for v2-style handlers. Each one moves to the v3 call that repl
   [Generate routes from go-restful](../plugin-manifest.md#generate-routes-from-go-restful)).
   For CUE routes, `config.codegen.goServerEnabled: true` generates an interface to implement and
   its HTTP bindings (see [Generate Go route servers](../plugin-manifest.md#generate-go-route-servers)).
-- **`CheckHealth` takes the generated types.** Set `RunOpts.Handlers.CheckHealth` to your handler, or wrap a function with `plugin.CheckHealthHandlerFunc`. The request's `resource` is the settings object; it carries
-  no decrypted secure values.
+- **`CheckHealth` takes the generated types.** Set `RunOpts.Handlers.CheckHealth` to your handler, or wrap a function with `plugin.CheckHealthHandlerFunc`. The request's `resource` is the settings object, with
+  its decrypted secure values.
 - **There is no `PluginContext`.** Read the namespace and settings from the request. There is no
   `OrgID` and no `GrafanaConfig`; code that reads them has to change.
 - Move per-instance construction to a `plugin.InstanceFactoryFunc`. Return shared handlers and one cleanup function, and call `opts.ManageInstances(groupResource, factory)`, which wires `RunOpts.Close`. Set optional cache defaults on `opts.InstanceDefaults` with `plugin.InstanceConfig` before registration.
