@@ -635,7 +635,11 @@ plugin: apis: "playlist.grafana.app": {...}
 ```
 
 `generate` writes the Go types, clients and the group's manifest with its schemas in
-`<goGenPath>/manifestdata`, and no `plugin.api.json`. A plugin without an ID remains an error.
+`<goGenPath>/manifestdata`, and no `plugin.api.json`. A plugin without an ID remains an error, and so does a
+core app that declares anything but `apis`, such as `roles` or `access`.
+
+`manifestdata.Group()` returns the group's definition. With several groups, each function's name ends with
+its group. Delete a `Group` function that you wrote there yourself.
 
 For a version whose kinds are all [declared in Go](#declare-kinds-in-go), it also writes
 `GetOpenAPIDefinitions`, which Grafana's API server reads, in `openapi_gen.go`. The function covers the kinds,

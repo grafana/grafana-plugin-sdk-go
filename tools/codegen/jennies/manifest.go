@@ -37,6 +37,8 @@ const (
 )
 
 type ManifestGoGenerator struct {
+	// CoreApp exports the group. A plugin exports its whole manifest instead.
+	CoreApp            bool
 	UniqueNames        bool
 	Package            string
 	DestinationPath    string
@@ -73,6 +75,7 @@ func (g *ManifestGoGenerator) Generate(appManifest *codegen.GroupDefinition) (co
 		suffix = templates.ManifestNameSuffix(manifestData.Group)
 	}
 	err = templates.WriteManifestGoFile(templates.ManifestGoFileMetadata{
+		CoreApp:      g.CoreApp,
 		NameSuffix:   suffix,
 		Package:      g.Package,
 		ManifestData: *manifestData,

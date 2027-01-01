@@ -225,6 +225,8 @@ func WriteWrappedType(metadata WrappedTypeMetadata, out io.Writer) error {
 }
 
 type ManifestGoFileMetadata struct {
+	// CoreApp writes a function that returns the group.
+	CoreApp      bool
 	NameSuffix   string
 	Package      string
 	ManifestData sdkmanifest.GroupDefinition

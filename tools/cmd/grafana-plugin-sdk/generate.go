@@ -165,7 +165,7 @@ func generationInputs(parser *cuekind.Parser, cfg *config.Config) ([]*codegen.Gr
 		if cfg.Codegen.TypesOnly {
 			return nil, nil, fmt.Errorf("codegen.coreApp generates a Go manifest and codegen.typesOnly generates none: set one")
 		}
-		apis, err := parser.ParseTypes()
+		apis, err := parser.ParseCoreApp()
 		return apis, nil, err
 	}
 	if cfg.Codegen.TypesOnly {
@@ -252,6 +252,7 @@ func generateKindsCue(parser *cuekind.Parser, cfg *config.Config) (codejen.Files
 		apiFiles, err := cuekind.ManifestGoGenerator(cuekind.ManifestGoGeneratorConfig{
 			Package:            manifestPath,
 			UniqueNames:        len(apis) > 1,
+			CoreApp:            cfg.Codegen.CoreApp,
 			GoServerEnabled:    cfg.Codegen.GoServerEnabled,
 			IncludeSchemas:     cfg.Definitions.ManifestSchemas,
 			ProjectRepo:        goModule,

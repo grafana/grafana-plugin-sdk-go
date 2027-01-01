@@ -98,6 +98,7 @@ func TestGenerateCoreApp(t *testing.T) {
 	files, err := generateSample(t, group, func(cfg *config.Config) { cfg.Codegen.TsEnabled = false })
 	require.NoError(t, err)
 	require.Contains(t, files["generated/manifestdata/sample_manifest_gen.go"], "rawSchemaWidgetv1")
+	require.Contains(t, files["generated/manifestdata/sample_manifest_gen.go"], "func Group() sdkmanifest.GroupDefinition")
 	require.Contains(t, files, "generated/sample/v1/widget_object_gen.go")
 	for name := range files {
 		require.False(t, strings.HasSuffix(name, ".json"), name)
@@ -106,6 +107,11 @@ func TestGenerateCoreApp(t *testing.T) {
 
 	_, err = generateSample(t, group, func(cfg *config.Config) { cfg.Codegen.TypesOnly = true })
 	require.ErrorContains(t, err, "set one")
+	_, err = generateSample(t, group+`, plugin: {id: "sample-app", roles: {}}`, nil)
+	require.ErrorContains(t, err, "plugin declares id, roles, which only plugins have")
+	files, err = generateSample(t, group+`, plugin: apis: `+strings.Replace(group, "sample.", "other.", 1), func(cfg *config.Config) { cfg.Codegen.TsEnabled = false })
+	require.NoError(t, err)
+	require.Contains(t, files["generated/manifestdata/other.grafana.app_manifest_gen.go"], "func GroupOther")
 	_, err = generateSample(t, group, func(cfg *config.Config) { cfg.Codegen.CoreApp = false })
 	require.Error(t, err, "a plugin needs an ID")
 }
