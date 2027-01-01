@@ -75,6 +75,11 @@ to fetch `/apis/testapp-app/v1/widgetpresets/compact` without a namespace.
 standard metadata and a spec that holds any JSON object, and its generated `WidgetLayoutSpec` is a
 `map[string]any`. The [sample request](testdata/requests/http/widget-layout.json) reads the saved layout `main`.
 
+[WidgetNote](pkg/apis/testappapp/v1alpha1/widgetnote.go) is declared in Go. `goTypes: true`
+in [plugin.cue](kinds/plugin.cue) says so, and generate reads the schema from `WidgetNoteSpec`
+and `WidgetNoteStatus` and writes the object, kind and client beside them. The
+[sample request](testdata/requests/http/widget-note.json) reads the saved note `welcome`.
+
 | Feature | Where | What it does |
 | --- | --- | --- |
 | Kinds and codegen | [kinds/](kinds/), [pkg/apis/](pkg/apis/) | The CUE kinds and manifest, and the Go types, clients and manifest generated from them. |
@@ -85,6 +90,7 @@ standard metadata and a spec that holds any JSON object, and its generated `Widg
 | CUE route bindings | [config.cue](kinds/config.cue), [routes.go](pkg/testapp/routes.go) | `goServerEnabled` generates the server interfaces and mux registration for both API groups. The plugin implements the methods. |
 | Namespaced route | [routes.go](pkg/testapp/routes.go) | `GET /apis/testapp.ext.grafana.app/v1alpha1/namespaces/{ns}/hello?name=` greets the name, or the caller from the access token. |
 | Go-first route | [greeting/routes.go](pkg/greeting/routes.go) | `GET /apis/testapp.ext.grafana.app/v1alpha1/greet/Alice` binds the same go-restful handler during generation and at runtime. The plugin supplies `Handlers.Greet` at runtime. [plugin.cue](kinds/plugin.cue) selects the package with `goRestful`. |
+| Route with Go types | [widgetnote.go](pkg/apis/testappapp/v1alpha1/widgetnote.go), [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp-app/v1alpha1/namespaces/{ns}/summarizenotes?severity=` takes its parameters, body and response from the Go types named for its `operationId`. |
 | Cluster route | [routes.go](pkg/testapp/routes.go) | `POST /apis/testapp.ext.grafana.app/v1alpha1/echo` returns the message in the body. |
 | Settings | [settings.go](pkg/testapp/settings.go) | The app's settings object has its values directly in `spec`, as [settings.cue](kinds/settings.cue) declares: `endpoint`, which is required, and `retries`, 0 or more; a health check checks them. A data source's settings are its `spec.jsonData`, which a health check or query carries as its `resource`: `{"amplitude": 1, "unit": ""}`. Without an object, the defaults. |
 | Outbound HTTP | [settings.go](pkg/testapp/settings.go) | Set a data source's `spec.jsonData.url` to GET an upstream during a health check. `httpsettings.Options` configures the client from the resource, including basic auth, TLS and custom headers from its decrypted secure values. The integration test uses a local HTTP server. |

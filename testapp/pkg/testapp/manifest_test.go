@@ -14,6 +14,7 @@ import (
 	sdkroutes "github.com/grafana/grafana-plugin-sdk-go/v3/routes"
 	"github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/manifestdata"
 	testappv1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1"
+	testappv1alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappapp/v1alpha1"
 	datasourcev0alpha1 "github.com/grafana/grafana-plugin-sdk-go/v3/testapp/pkg/apis/testappappdatasource/v0alpha1"
 )
 
@@ -41,6 +42,33 @@ func TestWidgetLayoutWithoutSchema(t *testing.T) {
 	require.NoError(t, json.Unmarshal(data, &layout))
 	require.Equal(t, "main", layout.GetName())
 	require.InDelta(t, 3, layout.Spec["columns"], 0)
+}
+
+func TestWidgetNoteFromGoTypes(t *testing.T) {
+	version := manifestdata.PluginManifest().APIs[0].Kinds["WidgetNote"].Versions["v1alpha1"]
+	require.NotNil(t, version.Schema)
+	spec := version.Schema.AsOpenAPI3SchemasMap()["spec"].(map[string]any)
+	require.ElementsMatch(t, []any{"widget", "text"}, spec["required"])
+	require.Equal(t, []any{"info", "warning"}, spec["properties"].(map[string]any)["severity"].(map[string]any)["enum"])
+
+	data, err := os.ReadFile("../../testdata/resources/testapp-app/namespaces/default/widgetnotes/welcome.json")
+	require.NoError(t, err)
+	note := testappv1alpha1.NewWidgetNote()
+	require.NoError(t, json.Unmarshal(data, note))
+	require.Equal(t, testappv1alpha1.NoteSeverityInfo, note.Spec.Severity)
+	cpy := note.DeepCopy()
+	cpy.Spec.Text = "changed"
+	require.NotEqual(t, cpy.Spec, note.Spec)
+
+	// Kubernetes' generators must not take the client for an API type.
+	client, err := os.ReadFile("../apis/testappapp/v1alpha1/widgetnote_client_gen.go")
+	require.NoError(t, err)
+	require.Contains(t, string(client), "// +k8s:deepcopy-gen=false\n// +k8s:openapi-gen=false\ntype WidgetNoteClient struct")
+
+	field := testappv1alpha1.WidgetNoteKind().SelectableFields[0]
+	value, err := field.FieldValueFunc(note)
+	require.NoError(t, err)
+	require.Equal(t, "w1", value)
 }
 
 func TestEmbeddedPluginManifest(t *testing.T) {

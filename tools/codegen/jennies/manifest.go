@@ -37,6 +37,8 @@ const (
 )
 
 type ManifestGoGenerator struct {
+	// CoreApp exports the group. A plugin exports its whole manifest instead.
+	CoreApp            bool
 	UniqueNames        bool
 	Package            string
 	DestinationPath    string
@@ -73,6 +75,7 @@ func (g *ManifestGoGenerator) Generate(appManifest *codegen.GroupDefinition) (co
 		suffix = templates.ManifestNameSuffix(manifestData.Group)
 	}
 	err = templates.WriteManifestGoFile(templates.ManifestGoFileMetadata{
+		CoreApp:      g.CoreApp,
 		NameSuffix:   suffix,
 		Package:      g.Package,
 		ManifestData: *manifestData,
@@ -186,6 +189,9 @@ func BuildGroupDefinition(m *codegen.GroupDefinition, includeSchemas bool) (*sdk
 					SchemaProps: val,
 				}
 			}
+		}
+		if err := addGoRouteSchemas(version, kindRouteSchemas); err != nil {
+			return nil, fmt.Errorf("version %s: %w", version.Name, err)
 		}
 		if err := mergeExternalVersionRoutes(&ver, manifest.Kinds, routes, version.ImportedRoutes); err != nil {
 			return nil, fmt.Errorf("external routes for version %s: %w", version.Name, err)
@@ -368,6 +374,9 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 	if vk.Kind == "DataSource" {
 		return dataSourceSchemas(vk.Schema, schemas)
 	}
+	if vk.Go != nil {
+		return goTypeSchemas(vk, schemas)
+	}
 	// Generate openAPI schemas for each non-definition field in the schema, then combine them into one OpenAPI document for the object
 	// If we attempt to generate openAPI for the entire schema, definitions will be included (and listed as required fields)
 	// for the object in the resulting OpenAPI document.
@@ -427,6 +436,30 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 			"$ref": "#/components/schemas/" + field,
 		}
 	}
+	addObjectSchema(vk, props, schemas)
+	return nil
+}
+
+// goTypeSchemas adds the schemas that openapi-gen wrote for the kind's Go types.
+func goTypeSchemas(vk codegen.VersionedKind, schemas map[string]any) error {
+	for name, schema := range vk.Go.Schemas {
+		if _, exists := schemas[name]; exists {
+			return fmt.Errorf("kind %s: Go type %s has the name of a schema of its routes or health check", vk.Kind, name)
+		}
+		schemas[name] = schema
+	}
+	props := make(map[string]any)
+	for _, field := range vk.Go.Fields {
+		if field.JSONName != "secure" {
+			props[field.JSONName] = map[string]any{"$ref": "#/components/schemas/" + field.JSONName}
+		}
+	}
+	addObjectSchema(vk, props, schemas)
+	return nil
+}
+
+// addObjectSchema adds the kind's own schema, with props for its fields.
+func addObjectSchema(vk codegen.VersionedKind, props, schemas map[string]any) {
 	if len(vk.SecureValues) > 0 {
 		value := resource.InlineSecureValue{}
 		name := value.OpenAPIModelName()
@@ -437,7 +470,6 @@ func kindOpenAPISchemas(vk codegen.VersionedKind, schemas map[string]any) error 
 		"properties": props,
 		"required":   []string{keySpec},
 	}
-	return nil
 }
 
 // Each query type carries one standalone OpenAPI 3.0 object. Expand CUE
@@ -573,15 +605,21 @@ func buildPathPropsFromMethods(sourcePath string, sourceMethodsMap map[string]co
 			return spec3.PathProps{}, nil, fmt.Errorf("error converting parameters for %s %s: %w", sourceMethod, sourcePath, err)
 		}
 		targetRequestBody, additional, err := cueSchemaToRequestBody(sourceRoute.Request.Body, operationID)
+		if body := sourceRoute.Go.Body; body != nil {
+			targetRequestBody = goRequestBody(body)
+		}
 		if err != nil {
 			return spec3.PathProps{}, nil, fmt.Errorf("error converting body schema for %s %s: %w", sourceMethod, sourcePath, err)
 		}
 		maps.Copy(additionalSchemas, additional)
 		var targetResponses *spec3.Responses
-		if sourceRoute.ResponseKind != "" {
-			// The kind's resource is a component of the version, which the response references
-			targetResponses = responsesWithSchema(&spec.Schema{
-				Ref: spec.MustCreateRef("#/components/schemas/" + sourceRoute.ResponseKind)})
+		component := sourceRoute.ResponseKind
+		if response := sourceRoute.Go.Response; response != nil {
+			component = response.Name
+		}
+		if component != "" {
+			// The kind's resource, or the Go type, is a component of the version, which the response references
+			targetResponses = responsesWithSchema(componentReference(component))
 			additional = nil
 		} else {
 			targetResponses, additional, err = customRouteResponseToSpec3Responses(sourceRoute.Response, sourceRoute.ResponseMetadata, operationID)
@@ -658,6 +696,11 @@ func customRouteParameters(sourcePath string, request codegen.CustomRouteRequest
 			}
 			param.Deprecated = d.Deprecated
 			param.Example = d.Example
+			if d.GoSchema != nil {
+				if param.Schema, err = specSchema(d.GoSchema); err != nil {
+					return nil, fmt.Errorf("query parameter %q: %w", d.Name, err)
+				}
+			}
 		}
 	}
 	return slices.Concat(
@@ -728,6 +771,24 @@ func cueSchemaToParameters(v cue.Value) ([]*spec3.Parameter, error) {
 		parameters = append(parameters, param)
 	}
 	return parameters, nil
+}
+
+func componentReference(name string) *spec.Schema {
+	return &spec.Schema{Ref: spec.MustCreateRef("#/components/schemas/" + name)}
+}
+
+// goRequestBody is the request body of a route that takes a Go type. As for one written in CUE, the
+// request needs a body when the type has required fields.
+func goRequestBody(body *codegen.GoPayload) *spec3.RequestBody {
+	schema, _ := body.Schemas[body.Name].(map[string]any)
+	required, _ := schema["required"].([]any)
+	description, _ := schema["description"].(string)
+	return &spec3.RequestBody{
+		// A body that is one of the version's kinds needs its metadata and spec.
+		Required:    len(required) > 0 || slices.Contains(body.Kinds, body.Name),
+		Description: description,
+		Content:     map[string]*spec3.MediaType{"application/json": {MediaTypeProps: spec3.MediaTypeProps{Schema: componentReference(body.Name)}}},
+	}
 }
 
 func cueSchemaToRequestBody(v cue.Value, refPrefix string) (*spec3.RequestBody, map[string]spec.SchemaProps, error) {

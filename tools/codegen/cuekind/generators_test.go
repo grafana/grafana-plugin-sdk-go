@@ -190,7 +190,7 @@ func TestResourceGenerator(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("group version", func(t *testing.T) {
-		files, err := ResourceGenerator("codegen-tests", "pkg/generated").Generate(kinds)
+		files, err := ResourceGenerator("codegen-tests", "pkg/generated", false).Generate(kinds)
 		require.NoError(t, err)
 		// Check number of files generated
 		// 10 (5 -> object, spec, status, schema, constants) * 2 versions
@@ -200,7 +200,7 @@ func TestResourceGenerator(t *testing.T) {
 	})
 
 	t.Run("multiple kinds", func(t *testing.T) {
-		files, err := ResourceGenerator("codegen-tests", "pkg/generated").Generate(sameGroupKinds)
+		files, err := ResourceGenerator("codegen-tests", "pkg/generated", false).Generate(sameGroupKinds)
 		require.NoError(t, err)
 		// Check number of files generated
 		// 19 for v1–v3; +5 for v4 TestKind (object, spec, status, schema, constants)

@@ -158,3 +158,7 @@ var appManifestData{{.NameSuffix}} = sdkmanifest.GroupDefinition{
         },{{ end }}
     },{{ end }}
 }
+{{ if .CoreApp }}
+// Group{{.NameSuffix}} returns a copy of the definition of {{.ManifestData.Group}}.
+func Group{{.NameSuffix}}() sdkmanifest.GroupDefinition { return appManifestData{{.NameSuffix}}.DeepCopy() }
+{{ end }}

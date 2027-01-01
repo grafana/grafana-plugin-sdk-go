@@ -28,6 +28,9 @@ func (*ResourceObjectGenerator) JennyName() string {
 func (r *ResourceObjectGenerator) Generate(appManifest *codegen.GroupDefinition) (codejen.Files, error) {
 	files := make(codejen.Files, 0, 1)
 	for version, kind := range codegen.VersionedKinds(appManifest) {
+		if kind.Go != nil {
+			continue // GoObjectGenerator
+		}
 		openAPIName := ""
 		if r.OpenAPINamer != nil {
 			openAPIName = r.OpenAPINamer(OpenAPINamerInfo{

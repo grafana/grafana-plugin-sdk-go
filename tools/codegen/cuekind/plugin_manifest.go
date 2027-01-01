@@ -64,6 +64,25 @@ func (p *Parser) ParseTypes() ([]*codegen.GroupDefinition, error) {
 	return apis, nil
 }
 
+// ParseCoreApp reads the API groups of a core app. It has no plugin manifest to hold the other
+// properties of the plugin root, so they are errors.
+func (p *Parser) ParseCoreApp() ([]*codegen.GroupDefinition, error) {
+	fields, err := p.root.LookupPath(cue.MakePath(cue.Str(DefaultManifestSelector))).Fields()
+	if err != nil {
+		return nil, err
+	}
+	var extra []string
+	for fields.Next() {
+		if name := fields.Selector().Unquoted(); name != "apis" {
+			extra = append(extra, name)
+		}
+	}
+	if len(extra) > 0 {
+		return nil, fmt.Errorf("%s declares %s, which only plugins have: remove them, or codegen.coreApp", DefaultManifestSelector, strings.Join(extra, ", "))
+	}
+	return p.ParseTypes()
+}
+
 // ParseGroups reads the plugin's API groups as Go generation names them, without validating
 // hooks or conversion coverage. The migrate command uses it to find the packages that
 // generation will write before the plugin's declarations are complete.

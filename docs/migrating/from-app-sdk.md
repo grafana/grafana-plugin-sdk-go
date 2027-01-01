@@ -341,6 +341,12 @@ options, such as `WithAppFunc` for v2 handlers, stay for you to move.
   mutator. Grafana still calls the plugin for it on each write. Delete it, and `validation` or
   `mutation` in the kind's CUE.
 
+### Kinds declared in Go
+
+If an app keeps hand-written Go types beside a CUE copy of their schema, keep the Go types and delete
+the copy: set `goTypes: true`, or the path of their package if `generate` writes to another, and omit the kinds' `schema`. See
+[Declare kinds in Go](../plugin-manifest.md#declare-kinds-in-go).
+
 ### Routes from go-restful
 
 A plugin that builds its routes as [go-restful](https://github.com/emicklei/go-restful) services

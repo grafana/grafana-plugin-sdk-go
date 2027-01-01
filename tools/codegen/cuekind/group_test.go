@@ -66,7 +66,7 @@ func TestKindGroupAndResource(t *testing.T) {
 			require.NoError(t, err)
 			_, err = ManifestGoGenerator(ManifestGoGeneratorConfig{Package: "manifestdata", IncludeSchemas: true, SkipImportsProcess: true}).Generate(apis...)
 			require.NoError(t, err)
-			_, err = ResourceGenerator("example.com/plugin", "pkg/apis").Generate(apis...)
+			_, err = ResourceGenerator("example.com/plugin", "pkg/apis", false).Generate(apis...)
 			require.NoError(t, err)
 		})
 	}

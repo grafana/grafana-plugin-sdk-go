@@ -391,6 +391,17 @@ func TestRoutes(t *testing.T) {
 		require.Equal(t, int32(400), code)
 	})
 
+	t.Run("route with Go types", func(t *testing.T) {
+		code, body := c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
+			Group: group, Version: new("v1alpha1"), Namespace: new("default"),
+			Path: new("summarizenotes"), Method: new("POST"),
+			Url:  new("/apis/testapp-app/v1alpha1/namespaces/default/summarizenotes?severity=warning"),
+			Body: []byte(`{"notes":[{"widget":"w1","text":"a"},{"widget":"w1","text":"b","severity":"warning"}]}`),
+		}.Build())
+		require.Equal(t, int32(200), code, string(body))
+		require.JSONEq(t, `{"count":2,"notes":[{"widget":"w1","text":"b","severity":"warning"}]}`, string(body))
+	})
+
 	t.Run("route on a widget", func(t *testing.T) {
 		code, body := c.callRoute(t, ctx, pluginproto.CallRouteRequest_builder{
 			Group: group, Version: version, Namespace: new("default"),

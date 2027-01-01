@@ -4,6 +4,7 @@ import (
 	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -19,17 +20,27 @@ func modelNamer(repo, genPath string) func(jennies.OpenAPINamerInfo) string {
 	}
 }
 
-// ResourceGenerator generates Go resource types for each group and version.
-func ResourceGenerator(projectRepo, generatedAPIPath string) *codejen.JennyList[*codegen.GroupDefinition] {
+// ResourceGenerator generates Go resource types for each group and version. With openAPIDefinitions,
+// versions whose kinds are written in Go also get GetOpenAPIDefinitions.
+func ResourceGenerator(projectRepo, generatedAPIPath string, openAPIDefinitions bool) *codejen.JennyList[*codegen.GroupDefinition] {
 	g := codejen.JennyListWithNamer(namerFuncManifest)
 	namer := modelNamer(projectRepo, generatedAPIPath)
+	packagePath := packagePath(projectRepo, generatedAPIPath)
 	g.Append(
 		&jennies.GoTypes{Depth: 1, AnyAsInterface: true, ExcludeFields: []string{"metadata"}, OpenAPINamer: namer},
 		&jennies.ResourceObjectGenerator{OpenAPINamer: namer},
+		&jennies.GoObjectGenerator{OpenAPINamer: namer, PackagePath: packagePath, OpenAPIDefinitions: openAPIDefinitions},
 		&jennies.KindGenerator{},
-		&jennies.Constants{},
+		&jennies.Constants{PackagePath: packagePath},
 	)
 	return g
+}
+
+// packagePath returns the import path of a version's generated package.
+func packagePath(projectRepo, generatedAPIPath string) func(shortGroup, version string) string {
+	return func(shortGroup, version string) string {
+		return path.Join(projectRepo, filepath.ToSlash(generatedAPIPath), jennies.GetGeneratedGoTypePath(shortGroup, version))
+	}
 }
 
 // TypeScriptResourceGenerator returns a Generator which generates TypeScript resource code.
@@ -45,6 +56,7 @@ func TypeScriptResourceGenerator() *codejen.JennyList[*codegen.GroupDefinition] 
 type ManifestGoGeneratorConfig struct {
 	// UniqueNames distinguishes manifest symbols when multiple APIs share a package.
 	UniqueNames        bool
+	CoreApp            bool
 	GoServerEnabled    bool
 	Package            string
 	IncludeSchemas     bool
@@ -62,6 +74,7 @@ func ManifestGoGenerator(cfg ManifestGoGeneratorConfig) *codejen.JennyList[*code
 	g.Append(
 		&jennies.ManifestGoGenerator{
 			UniqueNames:        cfg.UniqueNames,
+			CoreApp:            cfg.CoreApp,
 			Package:            cfg.Package,
 			IncludeSchemas:     cfg.IncludeSchemas,
 			DestinationPath:    cfg.ManifestGoFilePath,
@@ -71,6 +84,7 @@ func ManifestGoGenerator(cfg ManifestGoGeneratorConfig) *codejen.JennyList[*code
 			AnyAsInterface:     true,
 			SkipImportsProcess: cfg.SkipImportsProcess,
 			OpenAPINamer:       modelNamer(cfg.ProjectRepo, cfg.GoGenPath),
+			PackagePath:        packagePath(cfg.ProjectRepo, cfg.GoGenPath),
 		},
 		&jennies.ClientJenny{SkipImportsProcess: cfg.SkipImportsProcess},
 		&jennies.ServerJenny{Enabled: cfg.GoServerEnabled})

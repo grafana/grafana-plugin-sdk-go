@@ -64,6 +64,9 @@ func (*KindGenerator) getSelectableFields(kind *codegen.VersionedKind) ([]templa
 	if len(kind.SelectableFields) == 0 {
 		return fields, nil
 	}
+	if kind.Go != nil {
+		return goSelectableFields(kind)
+	}
 	// Check each field in the CUE (TODO: make this OpenAPI instead?) to check if the field is optional
 	for _, s := range kind.SelectableFields {
 		fieldPath := s
@@ -162,6 +165,40 @@ func (*KindGenerator) getSelectableFields(kind *codegen.VersionedKind) ([]templa
 			Type:                 typeStr,
 			OptionalFieldsInPath: getOptionalFieldsInPath(kind.Schema, fieldPath),
 		})
+	}
+	return fields, nil
+}
+
+// goSelectableFields reads the fields through the author's Go types, whose field names and pointers
+// do not follow from the schema.
+func goSelectableFields(kind *codegen.VersionedKind) ([]templates.KindSelectableField, error) {
+	fields := make([]templates.KindSelectableField, 0, len(kind.SelectableFields))
+	for _, name := range kind.SelectableFields {
+		steps, err := kind.Go.Lookup(name)
+		if err != nil {
+			return nil, err
+		}
+		field := templates.KindSelectableField{Field: name, Type: steps[len(steps)-1].Kind}
+		path := make([]string, 0, len(steps))
+		for _, step := range steps {
+			path = append(path, step.Name)
+			if step.Pointer {
+				field.GoNilChecks = append(field.GoNilChecks, strings.Join(path, "."))
+			}
+		}
+		value := "cast." + strings.Join(path, ".")
+		if steps[len(steps)-1].Pointer {
+			value = "*" + value
+		}
+		switch field.Type {
+		case "string":
+			field.GoValue = "string(" + value + ")"
+		case "int":
+			field.GoValue = `fmt.Sprintf("%d", ` + value + ")"
+		default:
+			field.GoValue = `fmt.Sprintf("%v", ` + value + ")"
+		}
+		fields = append(fields, field)
 	}
 	return fields, nil
 }

@@ -48,6 +48,7 @@ func (r *ClientJenny) generateResourceClients(appManifest *codegen.GroupDefiniti
 			continue
 		}
 		prefix := exportField(kind.Kind)
+		paths := make(map[string]string)
 		subresources := make([]templates.GoResourceClientSubresource, 0)
 		it, err := kind.Schema.Fields()
 		if err != nil {
@@ -58,16 +59,24 @@ func (r *ClientJenny) generateResourceClients(appManifest *codegen.GroupDefiniti
 			if sr == "metadata" || sr == "spec" { //nolint:goconst
 				continue
 			}
-			subresources = append(subresources, templates.GoResourceClientSubresource{
+			subresource := templates.GoResourceClientSubresource{
 				FieldName:   exportField(sr),
 				Subresource: sr,
-			})
+				TypeName:    prefix + exportField(sr),
+			}
+			if kind.Go != nil {
+				field, _ := kind.Go.Field(sr)
+				subresource.FieldName, subresource.TypeName = field.Name, fieldType(field, paths)
+			}
+			subresources = append(subresources, subresource)
 		}
 		md := templates.GoResourceClientMetadata{
 			PackageName:  ToPackageName(version.Name),
 			KindName:     exportField(kind.Kind),
 			KindPrefix:   prefix,
 			Subresources: subresources,
+			Imports:      paths,
+			GoTypes:      version.GoTypes != nil,
 		}
 
 		md.CustomRoutes, err = getCustomRoutes(kind.Routes, version)
@@ -106,6 +115,7 @@ func (r *ClientJenny) generateCustomRouteClients(appManifest *codegen.GroupDefin
 		md := templates.GoCustomRouteClientMetadata{
 			PackageName: ToPackageName(version.Name),
 			Group:       appManifest.FullGroup,
+			GoTypes:     version.GoTypes != nil,
 			Version:     version.Name,
 		}
 
@@ -175,7 +185,8 @@ func getCustomRouteInfo(customRoute codegen.CustomRoute, version *codegen.Versio
 		TypeName:     toExportedFieldName(customRoute.OperationID),
 		ResponseType: respType,
 		HasParams:    customRoute.Request.QuerySchema().Exists(),
-		HasBody:      customRoute.Request.Body.Exists(),
+		HasBody:      customRoute.Request.Body.Exists() || customRoute.Go.Body != nil,
+		GoParams:     customRoute.Go.Params != nil,
 	}
 	return md, nil
 }

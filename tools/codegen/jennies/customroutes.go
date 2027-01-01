@@ -28,6 +28,15 @@ type CustomRouteGoTypesJenny struct {
 	// OpenAPINamer names health details and responses with explicit metadata.
 	OpenAPINamer       func(OpenAPINamerInfo) string
 	SkipImportsProcess bool
+	// PackagePath returns the import path of a version's generated package. A version whose Go types
+	// are in another package gets aliases of its routes' types.
+	PackagePath func(shortGroup, version string) string
+}
+
+// RouteTypeNames returns the Go types of a route's query parameters, request body and response.
+func RouteTypeNames(operationID string) (params, body, response string) {
+	name := toExportedFieldName(operationID)
+	return name + "RequestParams", name + "RequestBody", name + "Response"
 }
 
 func (*CustomRouteGoTypesJenny) JennyName() string {
@@ -48,6 +57,10 @@ func (c *CustomRouteGoTypesJenny) Generate(group *codegen.GroupDefinition) (code
 				return c.OpenAPINamer(OpenAPINamerInfo{TypeName: name, FullGroup: group.FullGroup, ShortGroup: group.Group, Version: version.Name, Kind: kind})
 			}
 		}
+		aliases := ""
+		if version.GoPackage != nil && (c.PackagePath == nil || version.GoPackageAt(c.PackagePath(group.Group, version.Name)) == nil) {
+			aliases = version.GoPackage.Path
+		}
 		add := func(routes map[string]map[string]codegen.CustomRoute, kind string) error {
 			for _, path := range slices.Sorted(maps.Keys(routes)) {
 				for _, method := range slices.Sorted(maps.Keys(routes[path])) {
@@ -60,6 +73,9 @@ func (c *CustomRouteGoTypesJenny) Generate(group *codegen.GroupDefinition) (code
 						return fmt.Errorf("route %s in %s: %w", route.OperationID, version.Name, err)
 					}
 					parts = append(parts, generated...)
+					if aliases != "" {
+						parts = append(parts, routeAliases(pkg, aliases, route)...)
+					}
 				}
 			}
 			return nil
@@ -93,17 +109,32 @@ func (c *CustomRouteGoTypesJenny) Generate(group *codegen.GroupDefinition) (code
 	return files, nil
 }
 
+// routeAliases declares the route's types that are in another package.
+func routeAliases(pkg, typesPackage string, route codegen.CustomRoute) [][]byte {
+	params, body, response := RouteTypeNames(route.OperationID)
+	var out [][]byte
+	for _, t := range []struct {
+		name string
+		t    *codegen.GoPayload
+	}{{params, route.Go.Params}, {body, route.Go.Body}, {response, route.Go.Response}} {
+		if t.t != nil {
+			out = append(out, fmt.Appendf(nil, "package %s\n\nimport types %q\n\ntype %[3]s = types.%[3]s\n", pkg, typesPackage, t.name))
+		}
+	}
+	return out
+}
+
 func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(packageName string, customRoute codegen.CustomRoute, openAPINamer func(string) string) ([][]byte, error) {
 	var files [][]byte
-	if customRoute.ResponseKind == "" && !customRoute.Response.Exists() {
+	if customRoute.ResponseKind == "" && customRoute.Go.Response == nil && !customRoute.Response.Exists() {
 		return nil, errors.New("custom route response is required")
 	}
 	if !customRoute.ResponseMetadata.TypeMeta && (customRoute.ResponseMetadata.ListMeta || customRoute.ResponseMetadata.ObjectMeta) {
 		return nil, errors.New("custom route response metadata must have TypeMeta if ListMeta or ObjectMeta are present")
 	}
-	// Response. A route that returns the resource of a kind uses the kind's generated type, so it has no response type of its own.
+	// Response. A route that returns the resource of a kind uses the kind's type, and the author declares the types in Go.
 	typeName := exportField(customRoute.OperationID)
-	if customRoute.ResponseKind == "" {
+	if customRoute.ResponseKind == "" && customRoute.Go.Response == nil {
 		responseFiles, err := c.generateResponseTypes(customRoute, typeName, packageName, openAPINamer)
 		if err != nil {
 			return nil, err
@@ -116,7 +147,7 @@ func (c *CustomRouteGoTypesJenny) generateCustomRouteKinds(packageName string, c
 	requestParamsTypeName := fmt.Sprintf("%sParams", requestTypeName)
 
 	// Request Params
-	if customRoute.Request.QuerySchema().Exists() {
+	if customRoute.Go.Params == nil && customRoute.Request.QuerySchema().Exists() {
 		requestQueryType, err := GoTypesFromCUE(customRoute.Request.QuerySchema(), CUEGoConfig{
 			PackageName: packageName,
 			Name:        "Params",

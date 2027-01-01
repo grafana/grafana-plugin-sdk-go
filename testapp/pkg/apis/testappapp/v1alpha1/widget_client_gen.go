@@ -10,6 +10,10 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
+// WidgetClient calls Grafana's API. Kubernetes' generators, which can run on a package that declares
+// its types in Go, skip it.
+// +k8s:deepcopy-gen=false
+// +k8s:openapi-gen=false
 type WidgetClient struct {
 	*resourceclient.TypedClient[*Widget, *WidgetList]
 }

@@ -535,6 +535,194 @@ the CUE declaration order. API entries use the GroupDefinition field order. The 
 requires a single root. Invalid roots fail before files are written, including
 when manifest output is disabled. The legacy AppManifest schema is kept separately for temporary compatibility.
 
+## Declare kinds in Go
+
+A kind's schema can come from Go types instead of CUE. The CUE manifest still declares the group, its
+versions and kinds, and everything else about them. Set `goTypes: true` on a version, and put the types in
+the package `generate` writes that version to, `<goGenPath>/<group>/<version>`:
+
+```cue
+plugin: apis: "sample.ext.grafana.app": {
+    versions: v1: goTypes: true
+    kinds: {
+        Note: versions: v1: selectableFields: ["spec.widget"]
+        Widget: versions: v1: schema: spec: title: string
+    }
+}
+```
+
+A kind with a `schema` keeps it, as `Widget` does. A kind without one is read from Go, so a group can
+move one kind at a time. For a kind whose spec holds any JSON object in such a version, declare
+`schema: spec: _`.
+
+Declare the spec, and a status if the kind has one, in `pkg/apis/sample/v1`:
+
+```go
+package v1
+
+// NoteSpec is a remark about a widget.
+type NoteSpec struct {
+    // Widget is the name of the widget the note is about.
+    Widget string `json:"widget"`
+    // +k8s:validation:minLength=1
+    Text string `json:"text"`
+}
+```
+
+`generate` writes `Note`, `NoteList` and the kind, client and manifest beside it. If the package
+declares `Note` itself, as an API with Kubernetes types does, `generate` uses it and writes only the
+functions and methods that are missing, such as `NewNote` and `NoteList.GetItems`. Files from other
+generators, such as `zz_generated.deepcopy.go`, count as declared.
+
+`deepcopy_gen.go` holds the deep copy methods that the package does not declare, written by Kubernetes'
+deepcopy-gen for the kinds and the types they use. A kind with a field that has no fixed type, such as
+`any`, is copied with reflection instead. Put `// +k8s:deepcopy-gen=package` in the package's `doc.go` to
+add the package's other exported types, such as options and results. `// +k8s:deepcopy-gen=false` on a type
+leaves it out.
+
+The schemas come from Kubernetes' openapi-gen, so its rules apply:
+
+- A field is required unless it has `omitempty`, `omitzero` or `// +optional`.
+- `// +enum` on a string type lists its constants. The marker must be in the type's own doc comment.
+- `// +k8s:validation:` markers set limits such as `minLength`, `maximum` and `pattern`.
+- `// +default=` sets a default. `// +listType=map` and `// +listMapKey=` describe list merging.
+- The schema does not set `additionalProperties: false`, which a CUE schema does.
+
+The keys of a `secure` field that is a struct become the kind's secure keys, so omit `secure` in CUE. If
+Go declares only the spec, or a map of secure values, list the keys in CUE.
+
+### Declare route types in Go
+
+In a version with `goTypes`, the types of a [custom route](#route-ownership) can come from Go too. CUE still
+declares the path, method and `operationId`, and `generate` looks in the package for these structs:
+
+| Go type | Holds |
+| --- | --- |
+| `<OperationId>RequestParams` | The query parameters, one for each field |
+| `<OperationId>RequestBody` | The JSON request body |
+| `<OperationId>Response` | The JSON response |
+
+```cue
+versions: v1: {
+    goTypes: true
+    routes: namespaced: "/search": GET: operationId: "findNotes"
+}
+```
+
+```go
+type FindNotesRequestParams struct {
+    // Text is what to look for.
+    Text  string `json:"text"`
+    Limit *int32 `json:"limit,omitempty"`
+}
+
+// FindNotesResponse names a type that other routes can share.
+type FindNotesResponse = NoteResults
+
+type NoteResults struct {
+    metav1.TypeMeta `json:",inline"`
+    Items           []Note `json:"items"`
+}
+```
+
+These are the names `generate` gives the types of a route written in CUE, so clients and servers stay
+the same when you move one. Use an alias for a type with another name or from another package.
+
+Each of the three comes from Go or CUE, not both. A route in such a version needs a response in one
+of them. Header and cookie parameters stay in `request.parameters`. Query parameters are strings, numbers,
+booleans or lists of them, and one without `omitempty` is required.
+
+Each type is a named component of the version's OpenAPI. A kind that it holds, such as `Note`, is described as
+the API returns it. To write the handlers and routes in Go as well, use [`goRestful`](#generate-routes-from-go-restful).
+
+#### Return a Kubernetes Status
+
+To return `metav1.Status` instead of a type of your own, declare the route without a `response` and alias
+the type:
+
+```cue
+routes: namespaced: "/archive": POST: operationId: "archiveNotes"
+```
+
+```go
+type ArchiveNotesResponse = metav1.Status
+```
+
+The server method and the client then use `*metav1.Status`:
+
+```go
+func (s *server) ArchiveNotes(ctx context.Context, namespace string, req v1.ArchiveNotesRequest) (*metav1.Status, error) {
+    return &metav1.Status{
+        TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Status"},
+        Status:   metav1.StatusSuccess,
+        Message:  "archived 3 notes",
+    }, nil
+}
+```
+
+Set `TypeMeta` yourself. A status returned this way is sent as HTTP 200, whatever its `Code`. To report a
+failure, return an error such as `apierrors.NewNotFound(...)`: every route sends it as a `Status` with its
+HTTP code, so a route needs no alias for that.
+
+### Move a kind from CUE to Go
+
+1. Copy its types from `<kind>_spec_gen.go` and `<kind>_status_gen.go` to a file of your own in the same
+   package, such as `types.go`. You can rename the types they use, but not `<Kind>Spec` and `<Kind>Status`.
+2. Set `goTypes: true` on the version, and delete the kind's `schema`.
+3. Run `generate`. It removes its own files with the kind's types.
+4. Compare the schemas in the manifest. The copied types do not carry CUE constraints such as enums, limits
+   and defaults: add them as markers.
+
+### Use types from another package
+
+The types can be in another local package than the generated code, for example to serve two versions from
+the same types. Set `goTypes` to its path from the module root:
+
+```cue
+versions: {
+    v1: goTypes:       true
+    v2alpha1: goTypes: "./pkg/apis/sample/v1"
+}
+```
+
+The generated `v2alpha1` package then has aliases of them. Go cannot add methods to
+types of another package, so the methods must exist there: declare them, or have a version of the group
+generated in that package, as `v1` is here.
+
+### How it works
+
+`generate` reads the package's source, which need not compile. It then builds and runs a small program
+in the package's directory to get the schemas. The module must require `k8s.io/kube-openapi`, which the
+SDK does.
+
+See [the test app's note and route](../testapp/pkg/apis/testappapp/v1alpha1/widgetnote.go).
+
+## Generate core apps
+
+A core app is an API group that is part of Grafana, so it has no plugin. Set `coreApp` and omit
+the plugin's `id` and `server`:
+
+```cue
+config: codegen: coreApp: true
+plugin: apis: "playlist.grafana.app": {...}
+```
+
+`generate` writes the Go types, clients and the group's manifest with its schemas in
+`<goGenPath>/manifestdata`, and no `plugin.api.json`. A plugin without an ID remains an error, and so does a
+core app that declares anything but `apis`, such as `roles` or `access`.
+
+`manifestdata.Group()` returns the group's definition. With several groups, each function's name ends with
+its group. Delete a `Group` function that you wrote there yourself.
+
+For a version whose kinds are all [declared in Go](#declare-kinds-in-go), it also writes
+`GetOpenAPIDefinitions`, which Grafana's API server reads, in `openapi_gen.go`. The function covers the kinds,
+their lists and the types they use. Put `// +k8s:openapi-gen=true` in the package's `doc.go` to add its
+other exported structs. A version that also has kinds written in CUE does not get the function.
+
+To move a group off `hack/update-codegen.sh`, delete its `zz_generated.*` files, run `generate`, and remove
+the group from the script. Keep the script for a group that uses its clientsets, informers, listers or
+defaulting functions. `generate` does not write openapi-gen's list of API rule violations.
+
 ## Generate Go route servers
 
 Go generation collects CUE route parameters, request bodies and responses in

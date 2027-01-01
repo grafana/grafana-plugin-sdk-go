@@ -108,14 +108,11 @@ func kindResourceSchemas(vk codegen.VersionedKind) (map[string]spec.Schema, erro
 	}
 	schemas := make(map[string]spec.Schema, len(raw))
 	for name, value := range raw {
-		b, err := json.Marshal(value, jsonv1.DefaultOptionsV1())
+		parsed, err := specSchema(value)
 		if err != nil {
-			return nil, err
-		}
-		var schema spec.Schema
-		if err := json.Unmarshal(b, &schema, jsonv1.DefaultOptionsV1()); err != nil {
 			return nil, fmt.Errorf("schema %s of kind %s: %w", name, vk.Kind, err)
 		}
+		schema := *parsed
 		schema.SchemaProps = prefixReferences(schema.SchemaProps, vk.Kind+".", map[string]spec.SchemaProps{})
 		if name != vk.Kind {
 			schemas[vk.Kind+"."+name] = schema
@@ -131,23 +128,54 @@ func kindResourceSchemas(vk codegen.VersionedKind) (map[string]spec.Schema, erro
 	return schemas, nil
 }
 
-// routeResponseKinds are the kinds of a version that its routes return with ResponseKind, by name.
-func routeResponseKinds(version *codegen.Version) (map[string]codegen.VersionedKind, error) {
-	names := map[string]struct{}{}
-	visit := func(routes map[string]map[string]codegen.CustomRoute) {
-		for _, methods := range routes {
-			for _, route := range methods {
-				if route.ResponseKind != "" {
-					names[route.ResponseKind] = struct{}{}
+func specSchema(value any) (*spec.Schema, error) {
+	b, err := json.Marshal(value, jsonv1.DefaultOptionsV1())
+	if err != nil {
+		return nil, err
+	}
+	var schema spec.Schema
+	return &schema, json.Unmarshal(b, &schema, jsonv1.DefaultOptionsV1())
+}
+
+// addGoRouteSchemas adds the schemas of the Go types that a version's routes use. They are the
+// version's components, and not in a kind's schema: routes of several kinds can share a type.
+func addGoRouteSchemas(version *codegen.Version, schemas *routeSchemaSet) error {
+	for route := range version.AllRoutes() {
+		// A type of query parameters is not a component: each field is a parameter.
+		for _, t := range []*codegen.GoPayload{route.Go.Body, route.Go.Response} {
+			if t == nil {
+				continue
+			}
+			for _, name := range slices.Sorted(maps.Keys(t.Schemas)) {
+				schema, err := specSchema(t.Schemas[name])
+				if err != nil {
+					return fmt.Errorf("schema %s of Go type %s: %w", name, t.Name, err)
+				}
+				if err := schemas.add("Go types of version "+version.Name, name, *schema); err != nil {
+					return err
 				}
 			}
 		}
 	}
-	for _, kind := range version.Kinds {
-		visit(kind.Routes)
+	return nil
+}
+
+// routeResponseKinds are the kinds of a version that its routes return with ResponseKind, or that
+// the Go types of its routes hold, by name.
+func routeResponseKinds(version *codegen.Version) (map[string]codegen.VersionedKind, error) {
+	names := map[string]struct{}{}
+	for route := range version.AllRoutes() {
+		if route.ResponseKind != "" {
+			names[route.ResponseKind] = struct{}{}
+		}
+		for _, t := range []*codegen.GoPayload{route.Go.Body, route.Go.Response} {
+			if t != nil {
+				for _, kind := range t.Kinds {
+					names[kind] = struct{}{}
+				}
+			}
+		}
 	}
-	visit(version.Routes.Namespaced)
-	visit(version.Routes.Cluster)
 	kinds := make(map[string]codegen.VersionedKind, len(names))
 	for name := range names {
 		i := slices.IndexFunc(version.Kinds, func(k codegen.VersionedKind) bool { return k.Kind == name })

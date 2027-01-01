@@ -59,7 +59,7 @@ func TestSchemalessKindGeneration(t *testing.T) {
 	}
 
 	// Both get a spec type that holds any JSON object.
-	files, err := ResourceGenerator("example.org/test", "generated").Generate(manifest)
+	files, err := ResourceGenerator("example.org/test", "generated", false).Generate(manifest)
 	require.NoError(t, err)
 	specs := map[string]string{}
 	for _, file := range files {

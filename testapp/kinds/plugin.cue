@@ -16,7 +16,17 @@ plugin: {
 		// app/instance
 		"testapp-app": {
 			preferredVersion: "v1"
-			versions: {v1: {}, v1alpha1: {}}
+			versions: {
+				v1: {}
+				v1alpha1: {
+					goTypes: true
+					// Its parameters, body and response are Go types too, named for the operation.
+					routes: namespaced: "/summarizenotes": POST: {
+						operationId: "summarizeNotes"
+						summary:     "Counts the notes it is sent, and lists those of one severity."
+					}
+				}
+			}
 			kinds: {
 				Settings: {
 					resource:   "app"
@@ -42,6 +52,9 @@ plugin: {
 
 				// A layout is JSON that the frontend owns. With no schema, its spec holds any JSON object.
 				WidgetLayout: versions: v1: {}
+
+				// A note's spec and status are Go types, in pkg/apis/testappapp/v1alpha1/widgetnote.go.
+				WidgetNote: versions: v1alpha1: selectableFields: ["spec.widget"]
 			}
 		}
 

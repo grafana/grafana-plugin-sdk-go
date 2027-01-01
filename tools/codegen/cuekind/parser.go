@@ -17,7 +17,11 @@ const DefaultManifestSelector = "plugin"
 
 type Parser struct {
 	// GoRestful supplies OpenAPI for a local Go package. Parsing alone never runs Go code.
-	GoRestful         func(pkg, group, version string) ([]byte, error)
+	GoRestful func(pkg, group, version string) ([]byte, error)
+	// GoTypes reads kinds from a local Go package.
+	GoTypes func(codegen.GoTypesRequest) (*codegen.GoTypes, error)
+	// GoGenPath is the local directory generate writes Go packages to, which goTypes: true refers to.
+	GoGenPath         string
 	root              cue.Value
 	groupDef          cue.Value
 	pluginManifestDef cue.Value
@@ -54,6 +58,7 @@ func (p *Parser) parseAPI(val cue.Value) (*codegen.GroupDefinition, error) {
 		}
 	}
 
+	inCUE := schemasInCUE(val)
 	val = val.Unify(p.groupDef)
 	if val.Err() != nil {
 		return nil, val.Err()
@@ -93,6 +98,9 @@ func (p *Parser) parseAPI(val cue.Value) (*codegen.GroupDefinition, error) {
 				return nil, fmt.Errorf("kind Settings with resource app must be namespaced")
 			}
 		}
+	}
+	if err := p.loadGoTypes(manifest, inCUE); err != nil {
+		return nil, err
 	}
 	if err := manifest.ResolveAnyMethodRoutes(); err != nil {
 		return nil, err

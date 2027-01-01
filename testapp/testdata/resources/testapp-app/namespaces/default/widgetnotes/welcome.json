@@ -1,0 +1,6 @@
+{
+  "apiVersion": "testapp-app/v1alpha1",
+  "kind": "WidgetNote",
+  "metadata": {"name": "welcome", "namespace": "default", "resourceVersion": "1"},
+  "spec": {"widget": "w1", "text": "Start here.", "severity": "info"}
+}
