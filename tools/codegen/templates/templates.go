@@ -83,8 +83,10 @@ type GoObjectMetadata struct {
 	Package string
 	Kind    string
 	// Declared holds the types, functions and methods the author's package declares.
-	Declared map[string]bool
-	SpecType string
+	Declared  map[string]bool
+	SpecField string
+	SpecType  string
+	Imports   map[string]string
 	// Copied are the suffixes of the types that need deep copy methods.
 	Copied    []string
 	HasStatus bool
@@ -321,6 +323,7 @@ type GoResourceClientMetadata struct {
 	KindName     string
 	KindPrefix   string
 	Subresources []GoResourceClientSubresource
+	Imports      map[string]string
 	// GoTypes is whether the package also holds types written in Go.
 	GoTypes      bool
 	CustomRoutes []GoClientCustomRoute

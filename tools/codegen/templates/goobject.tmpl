@@ -5,6 +5,8 @@
 package {{.Package}}{{$root := .}}
 
 import (
+	{{range $path, $alias := .Imports}}{{$alias}} {{printf "%q" $path}}
+	{{end -}}
 	"fmt"
 
 	{{ if .TypesPackage }}types "{{.TypesPackage}}"
@@ -49,7 +51,7 @@ type {{.Kind}}List struct {
 func New{{.Kind}}() *{{.Kind}} { return &{{.Kind}}{} }
 {{ end }}
 {{- if .Missing ".GetSpec" }}
-func (o *{{.Kind}}) GetSpec() any { return o.Spec }
+func (o *{{.Kind}}) GetSpec() any { return o.{{.SpecField}} }
 {{ end }}
 {{- if .Missing ".SetSpec" }}
 func (o *{{.Kind}}) SetSpec(spec any) error {
@@ -57,7 +59,7 @@ func (o *{{.Kind}}) SetSpec(spec any) error {
 	if !ok {
 		return fmt.Errorf("cannot set spec of type %T, want {{.SpecType}}", spec)
 	}
-	o.Spec = cast
+	o.{{.SpecField}} = cast
 	return nil
 }
 {{ end }}

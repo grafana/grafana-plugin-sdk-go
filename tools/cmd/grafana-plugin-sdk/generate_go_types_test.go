@@ -442,3 +442,37 @@ func TestGenerateGoTypesRouteErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestGenerateGoTypesFields(t *testing.T) {
+	const dir = "testdata/fields"
+	files, err := generateSample(t, `"thing.grafana.app": {
+		versions: v1: goTypes: true
+		kinds: Note: versions: v1: selectableFields: ["spec.owner"]
+	}`, func(cfg *config.Config) {
+		cfg.Codegen.TsEnabled = false
+		cfg.Codegen.GoGenPath = dir
+	})
+	require.NoError(t, err)
+	runGenerated(t, files, dir, `package main
+
+import (
+	"`+sampleModule+`/testdata/fields/shared"
+	v1 "`+sampleModule+`/testdata/fields/thing/v1"
+)
+
+func main() {
+	note := v1.NewNote()
+	owner := v1.NoteKind().SelectableFields[0].FieldValueFunc
+	if value, err := owner(note); err != nil || value != "" {
+		panic("a nil embedded pointer should yield an empty selector")
+	}
+	data := shared.Payload{Details: &shared.Details{Owner: "alice"}}
+	if err := note.SetSpec(data); err != nil || note.GetSpec() != data {
+		panic("spec accessors did not round-trip Data")
+	}
+	if value, err := owner(note); err != nil || value != "alice" {
+		panic("wrong owner")
+	}
+}
+`)
+}

@@ -48,6 +48,7 @@ func (r *ClientJenny) generateResourceClients(appManifest *codegen.GroupDefiniti
 			continue
 		}
 		prefix := exportField(kind.Kind)
+		paths := make(map[string]string)
 		subresources := make([]templates.GoResourceClientSubresource, 0)
 		it, err := kind.Schema.Fields()
 		if err != nil {
@@ -65,7 +66,7 @@ func (r *ClientJenny) generateResourceClients(appManifest *codegen.GroupDefiniti
 			}
 			if kind.Go != nil {
 				field, _ := kind.Go.Field(sr)
-				subresource.FieldName, subresource.TypeName = field.Name, field.Type
+				subresource.FieldName, subresource.TypeName = field.Name, fieldType(field, paths)
 			}
 			subresources = append(subresources, subresource)
 		}
@@ -74,6 +75,7 @@ func (r *ClientJenny) generateResourceClients(appManifest *codegen.GroupDefiniti
 			KindName:     exportField(kind.Kind),
 			KindPrefix:   prefix,
 			Subresources: subresources,
+			Imports:      paths,
 			GoTypes:      version.GoTypes != nil,
 		}
 

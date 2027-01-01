@@ -59,7 +59,9 @@ func (g *GoObjectGenerator) Generate(api *codegen.GroupDefinition) (codejen.File
 				Package: ToPackageName(version.Name), Kind: kind.Kind, Declared: kind.Go.Package.Declared, SecureMap: len(kind.SecureValues) > 0,
 			}
 			if spec, ok := kind.Go.Field("spec"); ok {
-				md.SpecType = spec.Type
+				md.SpecField = spec.Name
+				md.Imports = make(map[string]string)
+				md.SpecType = fieldType(spec, md.Imports)
 			}
 			_, md.HasStatus = kind.Go.Field("status")
 			if beside != nil {
@@ -126,4 +128,23 @@ func (g *GoObjectGenerator) checkComplete(api *codegen.GroupDefinition, version 
 		}
 	}
 	return nil
+}
+
+// fieldType qualifies a field type using the imports of the generated file.
+// Reuse the template's imports and give other packages a distinct alias per source package.
+func fieldType(field codegen.GoTypeField, paths map[string]string) string {
+	switch field.ImportPath {
+	case "":
+		return field.Type
+	case "k8s.io/apimachinery/pkg/apis/meta/v1":
+		return "metav1." + field.Type
+	case "github.com/grafana/grafana-plugin-sdk-go/v3/resource":
+		return "resource." + field.Type
+	}
+	alias, ok := paths[field.ImportPath]
+	if !ok {
+		alias = "types" + field.Name
+		paths[field.ImportPath] = alias
+	}
+	return alias + "." + field.Type
 }

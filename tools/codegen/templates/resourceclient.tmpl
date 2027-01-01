@@ -3,6 +3,8 @@
 package {{.PackageName}}
 
 import (
+	{{range $path, $alias := .Imports}}{{$alias}} {{printf "%q" $path}}
+	{{end -}}
 	"bytes"
 	"context"
 	"encoding/json/v2"

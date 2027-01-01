@@ -21,11 +21,15 @@ func (u *universe) kind(kind string, definitions map[string]map[string]any) (*co
 		return nil, err
 	}
 	out := &codegen.GoType{Schemas: map[string]any{}}
-	roots := map[string]*types.Type{}
+	roots := map[string]types.Member{}
 	for _, m := range members {
 		name := jsonName(m)
-		out.Fields = append(out.Fields, codegen.GoTypeField{JSONName: name, Name: m.Name, Type: u.typeName(m.Type)})
-		roots[name] = m.Type
+		field := codegen.GoTypeField{JSONName: name, Name: m.Name, Type: m.Type.Name.Name}
+		if m.Type.Name.Package != u.pkg.Path {
+			field.ImportPath = m.Type.Name.Package
+		}
+		out.Fields = append(out.Fields, field)
+		roots[name] = m
 		if name == "secure" {
 			if out.SecureKeys, err = secureKeys(m.Type); err != nil {
 				return nil, err
@@ -48,7 +52,7 @@ func (u *universe) kind(kind string, definitions map[string]map[string]any) (*co
 		if f.JSONName == "secure" {
 			continue
 		}
-		goName := underlying(roots[f.JSONName]).Name.String()
+		goName := underlying(roots[f.JSONName].Type).Name.String()
 		schema, refs := add(goName)
 		out.Schemas[f.JSONName] = schema
 		queue = append(queue, refs...)
@@ -110,14 +114,6 @@ func (u *universe) payload(t *types.Type, definitions map[string]map[string]any,
 		}
 	}
 	return out
-}
-
-// typeName returns the Go expression for a type that the package uses in a kind's top-level field.
-func (u *universe) typeName(t *types.Type) string {
-	if t.Name.Package == u.pkg.Path {
-		return t.Name.Name
-	}
-	return t.String()
 }
 
 // secureKeys returns the keys of a secure struct. A map of secure values has none: the kind
@@ -243,18 +239,20 @@ func isZero(value any) bool {
 	return value == nil || reflect.ValueOf(value).IsZero()
 }
 
-func lookup(roots map[string]*types.Type, p string) ([]codegen.GoPathField, error) {
+func lookup(roots map[string]types.Member, p string) ([]codegen.GoPathField, error) {
 	parts := strings.Split(strings.TrimPrefix(p, "."), ".")
-	t := roots[parts[0]]
+	root := roots[parts[0]]
+	t := root.Type
 	if t == nil || len(parts) < 2 {
 		return nil, fmt.Errorf("invalid selectable field path: %s", p)
 	}
-	out := []codegen.GoPathField{{Name: strings.ToUpper(parts[0][:1]) + parts[0][1:]}}
+	out := []codegen.GoPathField{{Name: root.Name}}
 	for _, part := range parts[1:] {
-		m, ok := field(t, part)
+		m, embedded, ok := field(t, part)
 		if !ok {
 			return nil, fmt.Errorf("invalid selectable field path: %s: %s has no field %s", p, t, part)
 		}
+		out = append(out, embedded...)
 		step := codegen.GoPathField{Name: m.Name}
 		t = m.Type
 		if t.Kind == types.Pointer {
@@ -270,24 +268,27 @@ func lookup(roots map[string]*types.Type, p string) ([]codegen.GoPathField, erro
 	return out, nil
 }
 
-// field finds a struct's field by its JSON name, including those of embedded structs.
-func field(t *types.Type, name string) (types.Member, bool) {
+// field returns the field and any embedded pointers that must be checked before reading it.
+func field(t *types.Type, name string) (types.Member, []codegen.GoPathField, bool) {
 	t = underlying(t)
 	if t.Kind == types.Pointer {
 		t = underlying(t.Elem)
 	}
 	for _, m := range t.Members {
 		if tag, _ := jsonTag(m); m.Embedded && tag == "" {
-			if found, ok := field(m.Type, name); ok {
-				return found, true
+			if found, embedded, ok := field(m.Type, name); ok {
+				if m.Type.Kind == types.Pointer {
+					embedded = append([]codegen.GoPathField{{Name: m.Name, Pointer: true}}, embedded...)
+				}
+				return found, embedded, true
 			}
 			continue
 		}
 		if jsonName(m) == name {
-			return m, true
+			return m, nil, true
 		}
 	}
-	return types.Member{}, false
+	return types.Member{}, nil, false
 }
 
 func valueKind(t *types.Type) string {

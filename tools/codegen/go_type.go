@@ -87,8 +87,9 @@ type GoPackageKind struct {
 type GoTypeField struct {
 	JSONName string
 	Name     string
-	// Type is the field's Go type, as written in the package that declares it.
-	Type string
+	// Type is the Go type name. ImportPath is empty for local types.
+	Type       string
+	ImportPath string
 }
 
 // GoSecureKey is one key of a kind's secure values.
