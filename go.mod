@@ -10,11 +10,11 @@ require (
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/go-openapi/jsonreference v1.0.5
-	github.com/go-openapi/loads v0.27.0
+	github.com/go-openapi/loads v0.27.1
 	github.com/go-openapi/spec v1.0.5
-	github.com/go-openapi/strfmt v0.29.0
+	github.com/go-openapi/strfmt v0.30.0
 	github.com/go-openapi/swag/loading v0.31.0
-	github.com/go-openapi/validate v1.2.0
+	github.com/go-openapi/validate v1.2.3
 	github.com/gobwas/glob v0.2.3
 	github.com/google/go-cmp v0.7.0
 	github.com/grafana/authlib v0.0.0-20261223105153-485b6cc7d6c8
@@ -72,10 +72,10 @@ require (
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
-	github.com/go-openapi/analysis v1.1.0 // indirect
+	github.com/go-openapi/analysis v1.1.2 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
-	github.com/go-openapi/errors v0.22.9 // indirect
-	github.com/go-openapi/go-yaml v0.0.8 // indirect
+	github.com/go-openapi/errors v0.23.0 // indirect
+	github.com/go-openapi/go-yaml v0.1.0 // indirect
 	github.com/go-openapi/jsonpointer v1.0.5 // indirect
 	github.com/go-openapi/swag v0.29.2 // indirect
 	github.com/go-openapi/swag/cmdutils v0.29.2 // indirect
